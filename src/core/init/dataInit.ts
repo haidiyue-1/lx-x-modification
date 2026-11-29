@@ -148,10 +148,38 @@ export default async (appSetting: LX.AppSetting) => {
     })()
 
     bootLog('Tx playlists init...')
-    txUserApi
-      .getUserPlaylists()
-      .then((playlists) => {
-        const formattedPlaylists = playlists.map((p: any) => ({
+    ;(async () => {
+      try {
+        // Self-created playlists (`fcg_user_created_diss`) do NOT include collected playlists;
+        // collected playlists only come from `getFavPlaylists()` (`PlaylistFavRead`). The previous
+        // code only called `getUserPlaylists()`, so a user's collected playlists were missing on
+        // startup (they only appeared after a collect/verify round-trip).
+        const [created, fav] = await Promise.all([
+          txUserApi.getUserPlaylists().catch((err: any) => {
+            bootLog(`Tx created playlists init failed: ${err.message}`)
+            return [] as any[]
+          }),
+          (async () => {
+            const favList: any[] = []
+            let page = 1
+            let hasMore = true
+            // Power guard: cap the fav playlist pages (200/page) so a misbehaving server cannot
+            // keep the startup network busy. 20 * 200 = 4000 collected playlists is ample.
+            while (hasMore && page <= 20) {
+              const result = await txUserApi.getFavPlaylists(page, 200)
+              const list = result?.list ?? []
+              if (list.length > 0) favList.push(...list)
+              hasMore = Boolean(result?.hasMore)
+              page++
+            }
+            return favList
+          })().catch((err: any) => {
+            bootLog(`Tx fav playlists init failed: ${err.message}`)
+            return [] as any[]
+          }),
+        ])
+
+        const formattedPlaylists = [...created, ...fav].map((p: any) => ({
           id: `tx__${p.id}`,
           name: p.name,
           cover: p.cover,
@@ -164,11 +192,11 @@ export default async (appSetting: LX.AppSetting) => {
           isCollected: p.isCollected,
         }))
         setTxSubscribedPlaylists(formattedPlaylists)
-        bootLog('Tx playlists inited.')
-      })
-      .catch((err) => {
+        bootLog(`Tx playlists inited. (created=${created.length} fav=${fav.length})`)
+      } catch (err: any) {
         bootLog(`Tx playlists init failed: ${err.message}`)
-      })
+      }
+    })()
 
     bootLog('Tx subscribed albums init...')
     txUserApi

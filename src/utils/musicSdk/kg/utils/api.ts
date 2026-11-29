@@ -685,109 +685,149 @@ export async function getUserPlaylists(
     if (cookieObj.dfid) defaultParams.dfid = cookieObj.dfid
     if (cookieObj.mid) defaultParams.mid = cookieObj.mid
 
-    const dataMap = {
-      userid,
-      token,
-      total_ver: 979,
-      type: 2,
-      page: 1,
-      pagesize: 100,
+    /*
+      v7/get_all_list returns at most `pagesize` entries per call and does NOT auto-paginate.
+      The previous single-page call (pagesize:100) silently dropped every playlist beyond the
+      first page, which is exactly why KuGou showed only a fraction of a user's playlists.
+      Loop the endpoint until we have collected the full `list_count`, mirroring the PC desktop
+      client (cookiePlaylistApi.getKgPlaylists) which pages the same endpoint with pagesize:30.
+    */
+    const PAGE_SIZE = 30
+    // Power guard: the loop normally ends as soon as `list_count` is satisfied, so this cap
+    // only bounds pathological/looping servers. 20 pages * 30 = 600 playlists is far beyond
+    // any real account, and keeps worst-case requests (and radio wakeups) low.
+    const MAX_PAGES = 20
+    const myUserId = Number(userid)
+    const seen = new Set<string>()
+    const accumulated: any[] = []
+    let total = Number.POSITIVE_INFINITY
+    let page = 1
+
+    while (accumulated.length < total && page <= MAX_PAGES) {
+      const dataMap = {
+        userid,
+        token,
+        total_ver: 979,
+        type: 2,
+        page,
+        pagesize: PAGE_SIZE,
+      }
+
+      const dataStr = JSON.stringify(dataMap)
+      const queryParams = { ...defaultParams, plat: 1, userid: Number(userid), token }
+      const signature = signAndroidParams(queryParams, dataStr, log)
+
+      const response = await axios({
+        baseURL: 'https://gateway.kugou.com',
+        url: '/v7/get_all_list',
+        method: 'POST',
+        data: dataMap,
+        params: { ...queryParams, signature },
+        headers: {
+          ...headers,
+          dfid: cookieObj.dfid || headers.dfid,
+          mid: cookieObj.mid || headers.mid,
+          'x-router': 'cloudlist.service.kugou.com',
+          Cookie: `mid=${cookieObj.mid || defaultParams.mid}`,
+          'Content-Type': undefined,
+        },
+        timeout: 10000,
+      })
+
+      const result = response.data
+      if (result.status !== 1 || !result.data) {
+        log(`获取失败: error_code=${result.error_code}`)
+        return { success: false, message: `获取失败(${result.error_code})` }
+      }
+
+      const list = result.data.info || []
+      // Prefer the server's total; fall back to the current page length when absent.
+      total = Number(result.data.list_count ?? list.length)
+      if (!Number.isFinite(total) || total <= 0) total = accumulated.length + list.length
+
+      for (const item of list) {
+        const id = item.global_collection_id || String(item.listid)
+        if (!id || seen.has(id)) continue
+        seen.add(id)
+        accumulated.push(item)
+      }
+
+      // Server returned less than a full page -> no more data regardless of list_count.
+      if (list.length < PAGE_SIZE) break
+      page++
     }
 
-    const dataStr = JSON.stringify(dataMap)
-    const queryParams = { ...defaultParams, plat: 1, userid: Number(userid), token }
-    const signature = signAndroidParams(queryParams, dataStr, log)
-
-    const response = await axios({
-      baseURL: 'https://gateway.kugou.com',
-      url: '/v7/get_all_list',
-      method: 'POST',
-      data: dataMap,
-      params: { ...queryParams, signature },
-      headers: {
-        ...headers,
-        dfid: cookieObj.dfid || headers.dfid,
-        mid: cookieObj.mid || headers.mid,
-        'x-router': 'cloudlist.service.kugou.com',
-        Cookie: `mid=${cookieObj.mid || defaultParams.mid}`,
-        'Content-Type': undefined,
-      },
-      timeout: 10000,
-    })
-
-    const result = response.data
-    if (result.status === 1 && result.data) {
-      const myUserId = Number(userid)
-      /*
-        First positive candidate wins: `??` would stop at a present-but-zero field and lose the
-        real count behind it, which is exactly the case this fallback has to survive.
-        `songcount` is tried before `count` on purpose: the other KuGou modules read the song
-        count from `songcount` (songList.js:194, artist.js:21), so a bare `count` on this payload
-        is most likely a different quantity (a user report of "30 songs shows 1" matches exactly
-        that: `count` was truthy and small while the real total sat elsewhere).
-      */
-      const pickCount = (item: any): number => {
-        for (const key of [
-          'songcount',
-          'song_count',
-          'songCount',
-          'songNum',
-          'songnum',
-          'music_num',
-          'count',
-        ]) {
-          const value = Number(item?.[key])
-          if (Number.isFinite(value) && value > 0) return value
-        }
-        return 0
+    /*
+      First positive candidate wins: `??` would stop at a present-but-zero field and lose the
+      real count behind it, which is exactly the case this fallback has to survive.
+      `songcount` is tried before `count` on purpose: the other KuGou modules read the song
+      count from `songcount` (songList.js:194, artist.js:21), so a bare `count` on this payload
+      is most likely a different quantity (a user report of "30 songs shows 1" matches exactly
+      that: `count` was truthy and small while the real total sat elsewhere).
+    */
+    const pickCount = (item: any): number => {
+      for (const key of [
+        'songcount',
+        'song_count',
+        'songCount',
+        'songNum',
+        'songnum',
+        'music_num',
+        'count',
+      ]) {
+        const value = Number(item?.[key])
+        if (Number.isFinite(value) && value > 0) return value
       }
-      const allList = (result.data.info || []).map((item: any) => {
-        let cover = item.pic || ''
-        if (cover && cover.includes('{size}')) {
-          cover = cover.replace('{size}', '400')
-        }
-        const isFavorites = item.is_def === 2
-        const isCollected = item.list_create_userid !== myUserId || item.type === 1
-        return {
-          id: item.global_collection_id || String(item.listid),
-          listid: item.listid,
-          name: item.name || '',
-          cover,
-          songCount: pickCount(item),
-          desc: item.intro || '',
-          isFavorites,
-          isDef: item.is_def || 0,
-          isCollected,
-        }
-      })
-      const createdList = allList.filter((p: any) => !p.isCollected)
-      const collectedList = allList.filter((p: any) => p.isCollected)
-      createdList.sort((a: any, b: any) => {
-        if (a.isDef === 2) return -1
-        if (b.isDef === 2) return 1
-        if (a.isDef === 1) return -1
-        if (b.isDef === 1) return 1
-        return 0
-      })
-      const emptyCoverPlaylists = createdList.filter((p: any) => !p.cover && p.songCount > 0)
-      for (const playlist of emptyCoverPlaylists) {
-        try {
-          const songsResult = await getPlaylistSongs(cookie, playlist.id, 1, 1)
-          if (songsResult.success && songsResult.data?.list?.length) {
-            const firstSong = songsResult.data.list[0]
-            playlist.cover = firstSong.img || ''
-          }
-        } catch (e) {
-          log(`获取歌单\"${playlist.name}\"封面失败: ${e}`)
-        }
+      return 0
+    }
+    const allList = accumulated.map((item: any) => {
+      let cover = item.pic || ''
+      if (cover && cover.includes('{size}')) {
+        cover = cover.replace('{size}', '400')
       }
+      const isFavorites = item.is_def === 2
+      const isCollected = item.list_create_userid !== myUserId || item.type === 1
       return {
-        success: true,
-        data: { createdList, collectedList, total: result.data.list_count || allList.length },
+        id: item.global_collection_id || String(item.listid),
+        listid: item.listid,
+        name: item.name || '',
+        cover,
+        songCount: pickCount(item),
+        desc: item.intro || '',
+        isFavorites,
+        isDef: item.is_def || 0,
+        isCollected,
       }
-    } else {
-      log(`获取失败: error_code=${result.error_code}`)
-      return { success: false, message: `获取失败(${result.error_code})` }
+    })
+    const createdList = allList.filter((p: any) => !p.isCollected)
+    const collectedList = allList.filter((p: any) => p.isCollected)
+    createdList.sort((a: any, b: any) => {
+      if (a.isDef === 2) return -1
+      if (b.isDef === 2) return 1
+      if (a.isDef === 1) return -1
+      if (b.isDef === 1) return 1
+      return 0
+    })
+    // Power guard: backfilling a missing cover costs one extra request per playlist, so cap
+    // the number of playlists we probe on startup. The rest keep their placeholder cover.
+    const emptyCoverPlaylists = createdList
+      .filter((p: any) => !p.cover && p.songCount > 0)
+      .slice(0, 20)
+    for (const playlist of emptyCoverPlaylists) {
+      try {
+        const songsResult = await getPlaylistSongs(cookie, playlist.id, 1, 1)
+        if (songsResult.success && songsResult.data?.list?.length) {
+          const firstSong = songsResult.data.list[0]
+          playlist.cover = firstSong.img || ''
+        }
+      } catch (e) {
+        log(`获取歌单\"${playlist.name}\"封面失败: ${e}`)
+      }
+    }
+    return {
+      success: true,
+      message: '',
+      data: { createdList, collectedList, total },
     }
   } catch (error: any) {
     const errorMsg = error.response?.data

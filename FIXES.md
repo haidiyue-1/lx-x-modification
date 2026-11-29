@@ -20,6 +20,12 @@
 
 另外顺手修了两处不顺手的地方（见第五节），以及一份没有恢复的清单及原因（见第六节）。
 
+**v6 又追加了三件事**（见第八节）：
+
+3. **播放详情页的背景，和页面背景对不上号** —— 同一个滑块，在首页和播放详情页是两种观感。原因是播放详情页用的是另一套背景实现，既没读同一份值，模糊强度还额外乘了 2.5 倍。现已对齐。
+4. **播放详情页的设置弹层里加了「模糊调节」分组** —— 不用再退回设置页才能调，两个滑块（不透明度 / 模糊度）直接放在播放详情页。
+5. **三平台的「收藏的歌单」拿不全** —— QQ 音乐只拉了自建歌单、完全没拉收藏；酷狗只取第一页 100 条。网易云本来就正常。已修，并顺手控制住这部分额外请求的功耗。
+
 ---
 
 ## 二、Bug：歌单里搜索歌曲后，点击播放对不上（已修复）
@@ -236,3 +242,92 @@ cd android && ./gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a
 > **关于签名**：本仓库**不包含**任何签名证书与密码。要自己构建可安装包，请自备 keystore 并在 `android/keystore.properties`（不入库）里配置，或使用 debug 签名。用自己生成的证书意味着与官方包签名不同，无法覆盖安装官方版。
 >
 > **这套证书是自签的测试证书，不要拿去上架任何应用商店。**
+
+---
+
+## 八、v6 增补：播放详情页背景统一 / 三平台歌单 / 功耗
+
+### 8.1 播放详情页背景和页面背景不一致
+
+**现象**
+
+在「设置 → 主题」里拖背景不透明度、模糊度，首页背景立刻跟着变，但播放详情页的背景纹丝不动，或者变得和首页完全不是一个观感。
+
+**原因**
+
+主题色里有 `bg-opacity` 和 `bg-blur` 两个值，页面背景（`src/components/PageContent.tsx`）读的是它们，用的规则是：
+
+- 不透明度：`picOpacity / 100` 作为模糊图层的透明度，再在上面盖一层 `1 - picOpacity/100` 的蒙层
+- 模糊：`blurRadius = themeBlur`，不做任何缩放
+
+而播放详情页走的是另一个组件 `src/screens/PlayDetail/components/MusicFreeBackground.tsx`，它的规则是：
+
+- 蒙层直接就是 `picOpacity / 100`（和页面是反的）
+- 模糊强度额外乘了 `PLAYDETAIL_BLUR_SCALE = 2.5`，封面那层乘 1.7
+
+也就是说，两个页面读的是同一份值，但**换算公式不同、强度标尺也不同**。默认模糊 20 在首页是 20，在播放详情页是 50，观感自然差一大截。这不算 bug，是两套实现各自演化出来的历史差异。
+
+**改法**
+
+- 删掉 `PLAYDETAIL_BLUR_SCALE = 2.5`
+- `backdropOpacity = themePicOpacity / 100`（与页面同义）
+- `baseBlurRadius = themeBlur`（与页面同标尺，不再放大）
+- `artworkBlurRadius = themeBlur * 0.68`（保留原来「中心封面比背景稍清晰」的 34/50 ≈ 0.68 比例，只是改成跟随滑块缩放）
+
+### 8.2 播放详情页设置弹层加「模糊调节」分组
+
+- 新增 `settings/SettingBgOpacity.tsx`、`settings/SettingBgBlur.tsx`，结构照抄同目录的 `SettingCoverSize.tsx`
+- `SettingPopup/index.tsx` 的 `SettingGroupId` 加 `'blur'`，分组顺序变为：播放控制 → **模糊调节** → 歌词显示 → 封面显示
+- 两个滑块都接 `setBgPreview` / `endBgPreviewDrag`，拖动时实时预览，松手才落盘
+
+### 8.3 拖动滑块时播放详情页闪白
+
+第一版 v6 里播放详情页的模糊仍然用 RN 原生 `<Image blurRadius>`。Android 端每换一次半径都会重建 Drawee controller、重新解码位图、重跑 box blur，空窗期没有内容可画，就露出一帧白底 —— 就是看到的「闪白」。
+
+这个坑在 v4 给页面背景时已经踩过并解决了：改用原生 `BlurBackdropView`（GPU RenderEffect，API 31+），改半径只是在已有渲染节点上换个 effect，不重新解码。当时封装成了 `src/components/common/BackgroundImage.tsx`，但播放详情页那条分支图省事保留了 `Image.blurRadius`，于是复发。
+
+现在三处模糊层（基础背景 / 沉浸式背景 / 沉浸式封面）全部改走 `BackgroundImage`，和页面背景同一条路径。`BackgroundImage` 为此新增了 `resizeMode` prop（默认 `cover`），因为播放详情页还需要 `stretch` 和 `contain`。
+
+### 8.4 三平台「收藏的歌单」拿不全
+
+| 平台 | 原状况 | 根因 | 改法 |
+| --- | --- | --- | --- |
+| QQ 音乐 | 只有自己建的歌单，收藏的一个都没有 | 启动时只调 `getUserPlaylists()`（`fcg_user_created_diss`，自建），从没调过 `getFavPlaylists()`（`music.musicasset.PlaylistFavRead/CgiGetPlaylistFavInfo`，收藏） | `dataInit.ts` 改成 `Promise.all([自建, 翻页拉收藏])`，合并后一起写入 |
+| 酷狗 | 歌单数量对不上，只显示一部分 | `v7/get_all_list` 写死 `page:1, pagesize:100`，没有翻页，第 101 条之后全丢 | 改成 `PAGE_SIZE=30` 翻页循环，`total` 取 `list_count`，按 id 去重，直到拿满或没有更多 |
+| 网易云 | 正常 | `weapi/user/playlist` 一次 `limit: 1000` 就够 | 未改动 |
+
+**功耗控制**（这是 8.4 引入的额外网络请求，刻意加了三道闸）：
+
+1. QQ 收藏翻页上限 20 页 × 200 条 = 4000 个歌单，实际拿到 `hasMore=false` 就提前 break
+2. 酷狗翻页上限 20 页 × 30 条 = 600 个歌单，同样拿到 `list_count` 就 break
+3. 酷狗「空封面歌单补首图」原本会逐个请求歌曲列表，现在最多补 20 个，其余保持占位图
+
+这三道闸意味着最坏情况下的请求数是有上限的常量，不会因为用户歌单特别多而无限翻页。
+
+### 8.5 v6 涉及的源码文件
+
+修改：
+
+```
+src/screens/PlayDetail/components/MusicFreeBackground.tsx   ← 背景标尺对齐 + 换 BlurBackdropView
+src/screens/PlayDetail/components/SettingPopup/index.tsx    ← 新增「模糊调节」分组
+src/components/common/BackgroundImage.tsx                   ← 新增 resizeMode prop
+src/core/init/dataInit.ts                                   ← QQ 收藏歌单合并 + 翻页上限
+src/utils/musicSdk/kg/utils/api.ts                          ← 酷狗翻页 + 封面补全上限
+src/lang/zh-cn.json / src/lang/zh-tw.json                   ← 两条新文案
+```
+
+新增：
+
+```
+src/screens/PlayDetail/components/SettingPopup/settings/SettingBgOpacity.tsx
+src/screens/PlayDetail/components/SettingPopup/settings/SettingBgBlur.tsx
+```
+
+### 8.6 v6 验证情况
+
+- 交付树源码与构建副本逐文件 md5 比对：零差异
+- TypeScript 全量检查：本次改动文件零新增错误；`getUserPlaylists` 原本缺 `message` 字段的 `TS2741`（本次翻页改动沿用了同一返回结构）已补 `message: ''`
+- APK 校验：`apksigner verify` 通过（证书同上）；`aapt2 dump badging` 包名 / 版本 / 架构正确
+- bundle 符号命中：`MusicFreeBackground`、`BackgroundImage`、`BlurBackdropView`、`getFavPlaylists`、`play_detail_setting_bg_opacity`、`play_detail_setting_bg_blur` 均在包内
+- **局限（必须说明）**：三平台歌单这部分**没有条件做真机联网验证** —— 手上没有登录态的 QQ / 酷狗 Cookie，无法真连服务器数歌单条数。代码路径与 PC 端参考实现（`lx-m_lx-Miao-moe-music-desktop` 的 `cookiePlaylistApi.ts`）逐段比对过，但真实账号下的表现需要你装上实测：QQ 看收藏歌单有没有出现、酷狗看总数是否和酷狗 App 里一致。

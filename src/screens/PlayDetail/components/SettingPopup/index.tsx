@@ -41,6 +41,8 @@ import SettingCoverSize from './settings/SettingCoverSize'
 import SettingCoverRadius from './settings/SettingCoverRadius'
 import SettingMiniLyricFontSize from './settings/SettingMiniLyricFontSize'
 import SettingShowPlayerOnLyric from './settings/SettingShowPlayerOnLyric'
+import SettingBgOpacity from './settings/SettingBgOpacity'
+import SettingBgBlur from './settings/SettingBgBlur'
 
 import { adjustColorOpacity } from './cardColor'
 import SongInfoCard from './components/SongInfoCard'
@@ -56,7 +58,7 @@ export interface SettingPopupType {
   show: () => void
 }
 
-type SettingGroupId = 'playback' | 'lyrics' | 'cover'
+type SettingGroupId = 'playback' | 'blur' | 'lyrics' | 'cover'
 
 const SettingGroup = ({
   title,
@@ -114,6 +116,7 @@ const SettingGroup = ({
 export default forwardRef<SettingPopupType, SettingPopupProps>(({ direction }, ref) => {
   const [expandedGroups, setExpandedGroups] = useState<Record<SettingGroupId, boolean>>({
     playback: true,
+    blur: true,
     lyrics: true,
     cover: true,
   })
@@ -207,6 +210,14 @@ export default forwardRef<SettingPopupType, SettingPopupProps>(({ direction }, r
                   onToggle={() => toggleGroup('playback')}
                 >
                   <SettingLyricProgress />
+                </SettingGroup>
+                <SettingGroup
+                  title="模糊调节"
+                  expanded={expandedGroups.blur}
+                  onToggle={() => toggleGroup('blur')}
+                >
+                  <SettingBgOpacity />
+                  <SettingBgBlur />
                 </SettingGroup>
                 <SettingGroup
                   title="歌词显示"

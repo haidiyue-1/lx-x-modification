@@ -3,6 +3,7 @@ import {
   Image,
   StyleSheet,
   View,
+  type ImageResizeMode,
   type ImageSourcePropType,
   type StyleProp,
   type ViewStyle,
@@ -13,6 +14,7 @@ export interface BackgroundImageProps {
   source?: ImageSourcePropType
   /** Blur radius in dp, same scale the Image `blurRadius` prop used to take. */
   blurRadius: number
+  resizeMode?: ImageResizeMode
   style?: StyleProp<ViewStyle>
   children?: React.ReactNode
   pointerEvents?: 'none' | 'box-none' | 'box-only' | 'auto'
@@ -33,7 +35,14 @@ export interface BackgroundImageProps {
   downsampled bitmap, which also redraws the current content instead of clearing it.
 */
 export default memo(
-  ({ source, blurRadius, style, children, pointerEvents }: BackgroundImageProps) => {
+  ({
+    source,
+    blurRadius,
+    resizeMode = 'cover',
+    style,
+    children,
+    pointerEvents,
+  }: BackgroundImageProps) => {
     /*
       Image.blurRadius ends up as (dp * density) / 2 pixels of box blur, while
       BlurBackdropView uses radiusPx = radiusDp * density, so halving keeps the
@@ -51,7 +60,7 @@ export default memo(
         >
           <Image
             source={source}
-            resizeMode="cover"
+            resizeMode={resizeMode}
             style={StyleSheet.absoluteFill}
             fadeDuration={0}
           />
