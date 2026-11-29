@@ -3,8 +3,18 @@ import { Image, StyleSheet, useWindowDimensions, View } from 'react-native'
 import MaskedView from '@react-native-masked-view/masked-view'
 import LinearGradient from 'react-native-linear-gradient'
 import { defaultHeaders } from '@/components/common/Image'
+import { useTheme } from '@/store/theme/hook'
+import { useEffectiveBgNum } from '@/store/theme/bgPreview'
 
 const IMMERSIVE_CLEAR_VISIBLE_RATIO = 0.62
+
+/*
+  The play-detail backdrop uses a much stronger blur than the page background (the
+  original code hard-coded `blurRadius={50}`). The global blur slider goes 0-30 with a
+  default of 20, so scale it back up to keep the default (20 → 50) looking identical to
+  before while still letting the slider control it.
+*/
+const PLAYDETAIL_BLUR_SCALE = 2.5
 
 function getImmersiveCoverHeight(windowWidth: number) {
   return windowWidth
@@ -27,6 +37,16 @@ export default function MusicFreeBackground(props: IBackgroundProps) {
     renderBase = true,
   } = props
   const { width: windowWidth } = useWindowDimensions()
+  const theme = useTheme()
+
+  // The play-detail backdrop used to hard-code its blur (50 / 34) and its opacity (0.5).
+  // Drive both from the global background sliders so they live-preview here too, while
+  // keeping the old defaults identical (blur slider 20 → 50 / 34; opacity 60 → 0.6 ≈ 0.5).
+  const themePicOpacity = useEffectiveBgNum('bg-opacity', theme['bg-opacity'])
+  const themeBlur = useEffectiveBgNum('bg-blur', theme['bg-blur'])
+  const backdropOpacity = themePicOpacity / 100
+  const baseBlurRadius = themeBlur * PLAYDETAIL_BLUR_SCALE
+  const artworkBlurRadius = themeBlur * 1.7
 
   const artworkSource = useMemo(
     () => (/^https?:/i.test(pic) ? { uri: pic, headers: defaultHeaders } : { uri: pic }),
@@ -60,8 +80,8 @@ export default function MusicFreeBackground(props: IBackgroundProps) {
           <View style={style.background} />
           <Image
             fadeDuration={0}
-            style={style.blur}
-            blurRadius={50}
+            style={[style.blur, { opacity: backdropOpacity }]}
+            blurRadius={baseBlurRadius}
             resizeMode="cover"
             source={artworkSource}
           />
@@ -70,8 +90,8 @@ export default function MusicFreeBackground(props: IBackgroundProps) {
       {shouldRenderImmersiveCover ? (
         <Image
           fadeDuration={0}
-          style={[style.blur, style.immersiveBaseBlur]}
-          blurRadius={50}
+          style={[style.blur, style.immersiveBaseBlur, { opacity: backdropOpacity }]}
+          blurRadius={baseBlurRadius}
           resizeMode="stretch"
           source={artworkSource}
         />
@@ -100,7 +120,7 @@ export default function MusicFreeBackground(props: IBackgroundProps) {
           >
             <Image
               fadeDuration={0}
-              blurRadius={34}
+              blurRadius={artworkBlurRadius}
               resizeMode="contain"
               style={style.immersiveArtwork}
               source={artworkSource}

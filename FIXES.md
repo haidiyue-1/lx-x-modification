@@ -16,7 +16,7 @@
    - 新增「背景图片不透明度」「背景模糊度」两个滑块
    - 这两个值原来在代码里已经是死值，这次打通了「设置 → 主题 → 实际渲染」的整条链路
    - 拖动滑块时背景立刻跟着变，松手自动保存，且不闪白
-   - 改动/新增文件：18 个（含 i18n、设置搜索索引、主题取值逻辑、三个背景渲染点、一个原生实时模糊封装组件）
+   - 改动/新增文件：19 个（含 i18n、设置搜索索引、主题取值逻辑、四个背景渲染点、一个原生实时模糊封装组件）
 
 另外顺手修了两处不顺手的地方（见第五节），以及一份没有恢复的清单及原因（见第六节）。
 
@@ -81,10 +81,13 @@ const playIndex = fullIndex > -1 ? fullIndex : index
 2. **改动后立即生效**（`src/core/init/theme.ts`）
    订阅 `configUpdated`，值一变就重建主题并 `applyTheme`。不能走 `setTheme(id)`，它遇到同 id 同暗色会直接 `return` 跳过。
 
-3. **三个渲染点全部接上**
+3. **四个渲染点全部接上**
    - `src/components/PageContent.tsx` —— 页面背景
    - `src/components/common/PanelSheetBackground.tsx` —— 弹层背景
    - `src/screens/Home/Vertical/DrawerNav.tsx` —— 侧边栏背景
+   - `src/screens/PlayDetail/components/MusicFreeBackground.tsx` —— 播放详情页背景（v5 起）
+
+   播放详情页背景的接入方式和前三处略有不同（它在 `forceDynamicBg` 路径下走的是 `MusicFreeBackground`，不是 `PageContent` 的 `BgImageLayer`）：它原来的模糊半径和封面透明度是硬编码的 `50`/`34`/`0.5`，这次改成由全局滑块驱动——模糊度 ×2.5（默认 20→50）、封面模糊 ×1.7（默认 20→34）、背景层透明度直接取滑块值。默认值下看起来和原来完全一样，但滑块现在能真正调它了。这里仍用原生 `Image.blurRadius`（不换 `BlurBackdropView`），因为播放详情页是离屏页面、没有「拖动滑块时它就在眼前」的实时预览场景，换原生视图反而会破坏它内部 `MaskedView` 的合成结构。
 
 4. **去掉了启动时的一段旧钳制**（`src/config/setting.ts`）
    原来每次启动都会把背景不透明度抬到 ≥ 30，会让「完全不透明」这一段在下次启动被改回去。现在只做 0–100 的范围守卫，下限真的到得了 0。
@@ -183,13 +186,14 @@ android/app/src/main/java/com/lxwalnut/music/mobile/blur/BlurBackdropViewManager
 
 相对官方 26.11.28 源码，改动/新增的文件如下（已用 md5 逐文件比对官方原始源码确认，除下列文件外其余全部字节相同）。
 
-### 修改的源码（13 个）
+### 修改的源码（14 个）
 
 ```
 src/screens/SonglistDetail/MusicList.tsx          ← Bug 修复
 src/components/PageContent.tsx                    ← 页面背景
 src/components/common/PanelSheetBackground.tsx    ← 弹层背景
 src/screens/Home/Vertical/DrawerNav.tsx           ← 侧边栏背景
+src/screens/PlayDetail/components/MusicFreeBackground.tsx  ← 播放详情页背景
 src/components/setting/SliderSettingItem.tsx      ← 滑块加 onPreview
 src/theme/themes/index.ts                         ← 取值优先级
 src/core/init/theme.ts                            ← 值变即重建主题
