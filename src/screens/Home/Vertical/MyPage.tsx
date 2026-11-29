@@ -487,7 +487,14 @@ export default memo(
     const resetDragAnims = useCallback(() => {
       listDataRef.current.forEach((row) => {
         const anim = dragAnimsRef.current.get(row.key)
-        if (anim) anim.setValue(0)
+        if (anim) {
+          // 拖拽期间给非拖拽行起的 native-driver spring 不会自动停，
+          // 松手后若只 setValue(0) 会让这些 spring 继续抢值，反复拖动会越积越多，
+          // 最终把 UI 线程跑满，表现为「拖完歌单后卡死、只剩底部播放器能动」。
+          // 这里先 stopAnimation 再归零，保证每次拖拽结束都干净。
+          anim.stopAnimation()
+          anim.setValue(0)
+        }
       })
     }, [])
 

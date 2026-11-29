@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, ScrollView, View } from 'react-native'
 import { useBottomPlayerSafePadding } from '@/hooks/useBottomPlayerSafePadding'
 import Text from '@/components/common/Text'
@@ -51,11 +51,16 @@ export default memo(() => {
   const bottomSafePadding = useBottomPlayerSafePadding()
   const t = useI18n()
   const library = useLocalLibrary()
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    void loadLibraryFromCache().then(() => {
-      void fillMissingQualities()
-    })
+    void loadLibraryFromCache()
+      .then(() => {
+        void fillMissingQualities()
+      })
+      .finally(() => {
+        setLoaded(true)
+      })
   }, [])
 
   const analysis = useMemo<Analysis | null>(() => {
@@ -74,7 +79,7 @@ export default memo(() => {
     [t]
   )
 
-  if (library === null) {
+  if (!loaded) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={theme['c-primary-font']} />

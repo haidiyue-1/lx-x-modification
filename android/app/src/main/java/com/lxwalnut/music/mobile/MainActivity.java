@@ -42,6 +42,13 @@ public class MainActivity extends NavigationActivity {
         Intent intent = normalizeSharedFileIntent(getIntent());
         if (intent != null) setIntent(intent);
         super.onCreate(savedInstanceState);
+        // AppCompatActivity (via the DayNight theme) re-applies the theme's static
+        // `windowBackground` during `setContentView`/`installDecor`, which overwrites the
+        // color we set above. On Android 12+ with a dark system theme this re-applied color is
+        // the values-night `#000000`, so a light user theme flashes white→black→white.
+        // Re-apply our persisted mode color AFTER super.onCreate to keep the startup surface
+        // consistent with the final JS theme background.
+        applyStartupBackground();
         setupEdgeToEdge();
     }
     @Override
