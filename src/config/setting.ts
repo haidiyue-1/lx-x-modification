@@ -40,6 +40,7 @@ const DEEP_KEYS = [
   'online.platformVisibility',
   'my_page.playlistOrder',
   'my_page.tabOrder',
+  'my_page.selectedTab',
 ]
 
 const mergeSetting = (

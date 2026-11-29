@@ -58,9 +58,11 @@ import {
 import { useFollowedArtistRows, FollowedArtistRow } from '@/screens/Home/Views/FollowedArtists'
 import {
   applyStoredOrder,
+  getStoredSelectedTab,
   moveItem,
   orderKey,
   saveOrder,
+  saveSelectedTab,
   saveTabOrder,
 } from './mineOrder'
 
@@ -170,7 +172,10 @@ export const usePlaylistManage = ({
   onOpenPlaylist,
   onOpenOnlinePlaylist,
 }: PlaylistManageArgs) => {
-  const [tab, setTab] = useState<ManageTab>('created')
+  const [tab, setTabState] = useState<ManageTab>(() => {
+    const saved = getStoredSelectedTab(source)
+    return (saved as ManageTab | null) ?? 'created'
+  })
   const allList = useMyList()
   const [infoMap, setInfoMap] = useState<Map<string, { covers: string[]; total: number }>>(
     () => new Map(infoCache)
@@ -198,9 +203,25 @@ export const usePlaylistManage = ({
     return applyStoredOrder(defaultTabs, saved, (key) => key)
   }, [defaultTabs, source, storedTabOrder])
 
+  // tabs 顺序变化（或平台切换）后，把当前 tab 校正到有效值
   useEffect(() => {
-    setTab((prev) => (tabs.includes(prev) ? prev : 'created'))
+    setTabState((prev) => (tabs.includes(prev) ? prev : tabs[0] ?? 'created'))
   }, [tabs])
+
+  // 选中项持久化：酷狗这类账号的自建歌单常为空，用户一直待在收藏歌单，
+  // 以前每次重进都复位到「自建歌单」，得手动再点一次。
+  const setTab = useCallback(
+    (next: ManageTab) => {
+      setTabState(next)
+      saveSelectedTab(source, next)
+    },
+    [source]
+  )
+
+  // 校正过（比如上次存的 tab 在新版本里不存在了）也顺手写一次，保持一致
+  useEffect(() => {
+    saveSelectedTab(source, tab)
+  }, [source, tab])
 
   const userLists = useMemo(
     () => allList.filter((list) => list.id !== LIST_IDS.DEFAULT && list.id !== LIST_IDS.LOVE),
@@ -518,6 +539,8 @@ export const usePlaylistManage = ({
 type PlaylistManageState = ReturnType<typeof usePlaylistManage>
 
 const TAB_LONG_PRESS_MS = 300
+/** 长按激活前，手指离开这个距离就认为用户想滑动而不是拖 Tab */
+const TAB_DRAG_CANCEL_THRESHOLD = 8
 
 /**
  * 顶部 Tab 的可拖动外壳：长按 300ms 后进入拖动状态，左右移动按各 Tab 的实际宽度
@@ -529,24 +552,33 @@ const DraggableTab = memo(
     index,
     width,
     dragging,
+    selected,
     onMeasure,
     onBeginDrag,
     onMoveDrag,
     onEndDrag,
+    onScrollStart,
+    onScrollDrag,
+    onTap,
     children,
   }: {
     tabKey: string
     index: number
     width: number
     dragging: boolean
+    selected: boolean
     onMeasure: (index: number, width: number) => void
     onBeginDrag: (index: number) => void
     onMoveDrag: (dx: number) => void
     onEndDrag: () => void
+    onScrollStart: () => void
+    onScrollDrag: (dx: number) => void
+    onTap: () => void
     children: ReactNode
   }) => {
     const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
     const activatedRef = useRef(false)
+    const movedRef = useRef(false)
 
     const clearTimer = () => {
       if (longPressTimer.current != null) {
@@ -556,50 +588,71 @@ const DraggableTab = memo(
     }
     useEffect(() => clearTimer, [])
 
+    // 这里必须「按下就接管手势」：顶部是横向 ScrollView，
+    // 如果只靠 onMoveShouldSetPanResponder，横向滑动会先被 ScrollView 抢走，
+    // 长按 300ms 后根本轮不到拖动 —— 之前 tab 拖不动就是这个原因。
     const panResponder = useMemo(
       () =>
         PanResponder.create({
-          onStartShouldSetPanResponder: () => false,
-          onStartShouldSetPanResponderCapture: () => false,
-          onMoveShouldSetPanResponder: () => activatedRef.current,
-          onPanResponderTerminationRequest: () => false,
-          onPanResponderGrant: () => {},
+          onStartShouldSetPanResponder: () => true,
+          onStartShouldSetPanResponderCapture: () => true,
+          onMoveShouldSetPanResponder: () => true,
+          onMoveShouldSetPanResponderCapture: () => true,
+          onPanResponderTerminationRequest: () => !activatedRef.current,
+          onPanResponderGrant: () => {
+            activatedRef.current = false
+            movedRef.current = false
+            clearTimer()
+            onScrollStart()
+            longPressTimer.current = setTimeout(() => {
+              longPressTimer.current = null
+              activatedRef.current = true
+              onBeginDrag(index)
+            }, TAB_LONG_PRESS_MS)
+          },
           onPanResponderMove: (_e, gs) => {
-            if (!activatedRef.current) return
+            if (!activatedRef.current) {
+              if (
+                Math.abs(gs.dx) > TAB_DRAG_CANCEL_THRESHOLD ||
+                Math.abs(gs.dy) > TAB_DRAG_CANCEL_THRESHOLD
+              ) {
+                movedRef.current = true
+                clearTimer()
+              }
+              // 长按还没生效，但手指已经横向滑了：当成滚动 Tab 条
+              if (movedRef.current) onScrollDrag(gs.dx)
+              return
+            }
+            movedRef.current = true
             onMoveDrag(gs.dx)
           },
           onPanResponderRelease: () => {
-            if (!activatedRef.current) return
-            activatedRef.current = false
-            onEndDrag()
+            clearTimer()
+            if (activatedRef.current) {
+              activatedRef.current = false
+              onEndDrag()
+              return
+            }
+            // 没进入拖动、也没明显滑动，就当成一次点击
+            if (!movedRef.current) onTap()
           },
           onPanResponderTerminate: () => {
+            clearTimer()
             if (!activatedRef.current) return
             activatedRef.current = false
             onEndDrag()
           },
         }),
-      [onMoveDrag, onEndDrag]
+      [index, onBeginDrag, onMoveDrag, onEndDrag, onScrollStart, onScrollDrag, onTap]
     )
-
-    const handlePressIn = () => {
-      clearTimer()
-      activatedRef.current = false
-      longPressTimer.current = setTimeout(() => {
-        longPressTimer.current = null
-        activatedRef.current = true
-        onBeginDrag(index)
-      }, TAB_LONG_PRESS_MS)
-    }
 
     return (
       <View
         onLayout={(e) => onMeasure(index, e.nativeEvent.layout.width)}
-        onTouchStart={handlePressIn}
-        onTouchEnd={clearTimer}
-        onTouchCancel={clearTimer}
-        onTouchMove={clearTimer}
         style={dragging ? styles.tabDragging : null}
+        accessible
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
         {...panResponder.panHandlers}
       >
         {children}
@@ -615,32 +668,64 @@ export const PlaylistTabs = memo(
     const t = useI18n()
     const { tabs, tab, setTab, tabCount, tabLabel, canCreate, handleCreate, moveTab, source } = state
     const widthsRef = useRef<number[]>([])
+    const scrollRef = useRef<ScrollView>(null)
+    const scrollXRef = useRef(0)
     const [dragFrom, setDragFrom] = useState<number | null>(null)
     const [dragDx, setDragDx] = useState(0)
+
+    // Tab 外壳在按下时就接管手势（否则横滑会被外层 ScrollView 抢走，长按永远等不到），
+    // 所以「没进入拖动时的横向滑动」要由我们自己滚，才不会丢失滚动能力。
+    // gs.dx 是「相对按下点」的累计位移，所以起点要单独记一次。
+    const scrollStartRef = useRef(0)
+    const handleScrollStart = useCallback(() => {
+      scrollStartRef.current = scrollXRef.current
+    }, [])
+    const handleScrollDrag = useCallback((dx: number) => {
+      scrollRef.current?.scrollTo({
+        x: Math.max(0, scrollStartRef.current - dx),
+        animated: false,
+      })
+    }, [])
 
     const handleMeasure = useCallback((index: number, width: number) => {
       widthsRef.current[index] = width
     }, [])
 
+    // 拖动的中间状态放 ref 里：如果 handleMoveDrag / handleEndDrag 依赖 dragDx state，
+    // 它们每帧都会换新函数，DraggableTab 里的 useMemo(PanResponder) 会随之重建，
+    // 手势会被中途打断（这是 RN 里 PanResponder 的经典坑）。
+    const dragFromRef = useRef<number | null>(null)
+    const dragDxRef = useRef(0)
+    const tabsRef = useRef(tabs)
+    tabsRef.current = tabs
+    const moveTabRef = useRef(moveTab)
+    moveTabRef.current = moveTab
+
     const handleBeginDrag = useCallback((index: number) => {
+      dragFromRef.current = index
+      dragDxRef.current = 0
       setDragFrom(index)
       setDragDx(0)
     }, [])
 
     const handleMoveDrag = useCallback((dx: number) => {
+      dragDxRef.current = dx
       setDragDx(dx)
     }, [])
 
     const handleEndDrag = useCallback(() => {
-      const from = dragFrom
+      const from = dragFromRef.current
+      const dx = dragDxRef.current
+      dragFromRef.current = null
+      dragDxRef.current = 0
       setDragFrom(null)
-      const dx = dragDx
       setDragDx(0)
       if (from == null || Math.abs(dx) < 8) return
+      const count = tabsRef.current.length
       let target = from
       let acc = 0
       if (dx > 0) {
-        while (target < tabs.length - 1) {
+        while (target < count - 1) {
           const w = widthsRef.current[target + 1] ?? 80
           if (dx < acc + w / 2) break
           acc += w
@@ -654,35 +739,45 @@ export const PlaylistTabs = memo(
           target -= 1
         }
       }
-      if (target !== from) moveTab(from, target)
-    }, [dragFrom, dragDx, tabs.length, moveTab])
+      if (target !== from) moveTabRef.current(from, target)
+    }, [])
 
     const draggingKey = dragFrom != null ? tabs[dragFrom] : null
 
     return (
       <View style={styles.playlistTabs}>
         <ScrollView
+          ref={scrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.playlistTabText}
           contentContainerStyle={styles.playlistTabContent}
-          scrollEnabled={dragFrom == null}
+          scrollEnabled={false}
+          onScroll={(e) => {
+            scrollXRef.current = e.nativeEvent.contentOffset.x
+          }}
+          scrollEventThrottle={16}
         >
           {tabs.map((key, index) => {
             const selected = tab === key
+            const draggingThis = draggingKey === key
             return (
               <DraggableTab
                 key={key}
                 tabKey={key}
                 index={index}
                 width={widthsRef.current[index] ?? 0}
-                dragging={draggingKey === key}
+                dragging={draggingThis}
+                selected={selected}
                 onMeasure={handleMeasure}
                 onBeginDrag={handleBeginDrag}
                 onMoveDrag={handleMoveDrag}
                 onEndDrag={handleEndDrag}
+                onScrollStart={handleScrollStart}
+                onScrollDrag={handleScrollDrag}
+                onTap={() => setTab(key)}
               >
-                <TouchableOpacity
+                <View
                   style={[
                     styles.playlistTabBtn,
                     index > 0 && styles.tabGap,
@@ -691,10 +786,8 @@ export const PlaylistTabs = memo(
                         ? theme['c-primary-light-700-alpha-600']
                         : surface.elevated,
                     },
+                    draggingThis ? { transform: [{ translateX: dragDx }] } : null,
                   ]}
-                  activeOpacity={0.72}
-                  onPress={() => setTab(key)}
-                  accessibilityState={{ selected }}
                 >
                   <Text
                     size={12}
@@ -703,7 +796,7 @@ export const PlaylistTabs = memo(
                   >
                     {`${tabLabel(key)} ${tabCount(key)}`}
                   </Text>
-                </TouchableOpacity>
+                </View>
               </DraggableTab>
             )
           })}

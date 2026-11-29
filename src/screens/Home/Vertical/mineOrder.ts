@@ -13,9 +13,11 @@ export type OrderTab = 'created' | 'collected' | 'albums' | 'artists'
 
 export const orderKey = (source: MyPageSource, tab: OrderTab) => `${source}:${tab}`
 
-const readMap = (key: 'my_page.playlistOrder' | 'my_page.tabOrder'): Record<string, string[]> => {
+const readMap = (
+  key: 'my_page.playlistOrder' | 'my_page.tabOrder' | 'my_page.selectedTab'
+): Record<string, any> => {
   const value = settingState.setting[key]
-  return value && typeof value === 'object' ? (value as Record<string, string[]>) : {}
+  return value && typeof value === 'object' ? (value as Record<string, any>) : {}
 }
 
 export const getStoredOrder = (source: MyPageSource, tab: OrderTab): string[] => {
@@ -78,6 +80,23 @@ export const saveTabOrder = (source: MyPageSource, tabs: string[]) => {
   }
   all[source] = tabs
   updateSetting({ 'my_page.tabOrder': all })
+}
+
+/**
+ * 记住上次选中的 Tab。
+ * 酷狗这类账号「自建歌单」常常是空的，用户实际一直待在「收藏歌单」，
+ * 但以前每次重进 App 都会复位到「自建歌单」，得手动再点一次。
+ */
+export const getStoredSelectedTab = (source: MyPageSource): string | null => {
+  const value = readMap('my_page.selectedTab')[source]
+  return typeof value === 'string' && value ? value : null
+}
+
+export const saveSelectedTab = (source: MyPageSource, tab: string) => {
+  const all = { ...readMap('my_page.selectedTab') }
+  if (all[source] === tab) return
+  all[source] = tab
+  updateSetting({ 'my_page.selectedTab': all })
 }
 
 /** 把一个元素从 from 移到 to（返回新数组，不修改入参） */

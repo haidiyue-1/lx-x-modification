@@ -272,6 +272,7 @@ const defaultSetting: LX.AppSetting = {
   'my_page.localUserAvatar': '',
   'my_page.playlistOrder': {},
   'my_page.tabOrder': {},
+  'my_page.selectedTab': {},
   'theme.id': 'editorial',
   'theme.lightId': 'mid_autumn',
   'theme.darkId': 'black',

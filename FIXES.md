@@ -26,6 +26,12 @@
 4. **播放详情页的设置弹层里加了「模糊调节」分组** —— 不用再退回设置页才能调，两个滑块（不透明度 / 模糊度）直接放在播放详情页。
 5. **三平台的「收藏的歌单」拿不全** —— QQ 音乐只拉了自建歌单、完全没拉收藏；酷狗只取第一页 100 条。网易云本来就正常。已修，并顺手控制住这部分额外请求的功耗。
 
+**v7 / v8 / v9 又追加了这些**（见第九、十、十一节）：
+
+6. v7：酷狗「默认收藏」（`is_def=1`，永远是 0 首的系统内置歌单）混进了自建歌单列表，已隐藏。
+7. v8：「我的」页面歌单拖动排序（四个平台 + 收藏专辑 + 收藏歌手）、顶部标签页排序、内置更新日志、版本号推到 26.11.29。
+8. v9：v8 的标签页拖动其实没生效（手势被外层 ScrollView 抢走），已重写为「按下即接管」；并让每个平台记住上次选中的标签页，重进 App 不再跳回空的自建歌单。
+
 ---
 
 ## 二、Bug：歌单里搜索歌曲后，点击播放对不上（已修复）
@@ -460,3 +466,106 @@ MuMu 模拟器（Android 15 / x86_64）实测：
 - bundle 内六段版本标题与副标题各命中 1 次
 
 **已知局限**：`adb input draganddrop` 这类合成手势与「长按 350ms 再移动」的 PanResponder 激活逻辑不兼容，自动化脚本上拖动排序未复现出顺序变化；需要真机手指长按拖动确认。这也是本次唯一没能自动化验证的部分。
+
+---
+
+## 十一、v9 增补：标签页真的能拖了 + 记住上次选中的标签页
+
+### 11.1 需求来源
+
+v8 交付后用户反馈两件事：
+
+> 你漏了一个。我说上面歌单那一栏，也就是标题：自建歌单、收藏歌单等等，这个你没有做可拖动。因为什么呢，比如酷狗音乐我我总是听那个收藏歌单的话也就是说那个自建歌单我用不着但是每次即使我从收藏歌单那里退出的时候，再进入这个软件，它还是会在那个自建歌单那里，然后我的自建歌单又是空的，这就很麻烦，需要我再点一次，你懂我意思吧
+
+拆开就是两条：① 顶部标签页要真的能拖；② 要记住上次选中的标签页。
+
+### 11.2 为什么 v8 的标签拖动完全没生效
+
+`DraggableTab` 当时的 PanResponder 是：
+
+```ts
+onStartShouldSetPanResponder: () => false
+onStartShouldSetPanResponderCapture: () => false
+onMoveShouldSetPanResponder: () => activatedRef.current
+```
+
+而 `activatedRef` 只在 `onPanResponderGrant` 之后 300ms 才置 `true`。可 `onPanResponderGrant` 的前提是这层 View 先接管手势 —— 按下阶段全部返回 `false`，横向 `ScrollView` 就直接把手势拿走了。**grant 永远不会发生，`activatedRef` 永远是 `false`，长按定时器永远等不到。** 这是一个逻辑死锁，所以怎么按都拖不动。
+
+### 11.3 v9 的改法
+
+改成「按下就接管」：
+
+```ts
+onStartShouldSetPanResponder: () => true
+onStartShouldSetPanResponderCapture: () => true
+onMoveShouldSetPanResponder: () => true
+onMoveShouldSetPanResponderCapture: () => true
+onPanResponderTerminationRequest: () => !activatedRef.current
+```
+
+`onPanResponderGrant` 里立刻起 300ms 长按定时器：
+
+- 定时器到点 → `activatedRef = true` → `onBeginDrag(index)`
+- 未激活时位移超过 8px → 认为是滑动，清掉定时器，并调 `onScrollDrag(gs.dx)` 手工滚标签栏
+- 未激活且没明显位移 → 松手时当点击，调 `onTap()`
+
+因为外壳接管了手势，横向滚动必须由我们自己补，所以 `ScrollView` 改成 `scrollEnabled={false}` + `scrollRef.current.scrollTo()`，并用 `scrollXRef` / `scrollStartRef` 记录滚动位置（`gs.dx` 是相对按下点的累计位移，起点要单独记一次）。
+
+拖动中的跟手位移与放大靠 `styles.tabDragging` + `transform: [{ translateX: dragDx }]`。
+
+### 11.4 第二个坑：PanResponder 被每帧重建
+
+v8 的 `handleMoveDrag` / `handleEndDrag` 依赖 `[dragFrom, dragDx, ...]`，`dragDx` 每帧变 → 函数每帧换新引用 → `DraggableTab` 里的 `useMemo(() => PanResponder.create(...), [...])` 每帧重建 → 手势中途被中断。
+
+v9 把拖动中间态从 state 换成 ref：
+
+```ts
+const dragFromRef = useRef<number | null>(null)
+const dragDxRef = useRef(0)
+const tabsRef = useRef(tabs); tabsRef.current = tabs
+const moveTabRef = useRef(moveTab); moveTabRef.current = moveTab
+
+const handleBeginDrag = useCallback((index: number) => { ... }, [])
+const handleMoveDrag = useCallback((dx: number) => { ... }, [])
+const handleEndDrag = useCallback(() => { ... }, [])
+```
+
+`handleMoveDrag` 只写 ref 并 `setDragDx` 供渲染；`handleEndDrag` 从 ref 读值、用 `tabsRef.current.length` / `moveTabRef.current`，依赖数组为空 → PanResponder 稳定不重建。
+
+### 11.5 记住上次选中的标签页
+
+`PlaylistManage.tsx` 原来写死：
+
+```ts
+const [tab, setTab] = useState<ManageTab>('created')
+```
+
+改法：
+
+- `mineOrder.ts` 新增 `getStoredSelectedTab(source)` / `saveSelectedTab(source, tab)`，读写 `settingState.setting['my_page.selectedTab']`
+- `tab` 初值改为 `() => getStoredSelectedTab(source) ?? 'created'`
+- `setTab` 包一层 `useCallback`：`setTabState(next)` + `saveSelectedTab(source, next)`
+- 另加一个 `useEffect` 在 `tabs` 变化时校正（`tabs.includes(prev) ? prev : tabs[0] ?? 'created'`），并顺手再写一次设置，保证与渲染一致
+
+设置键三件套：
+
+- `src/config/defaultSetting.ts`：`'my_page.selectedTab': {}`
+- `src/types/app_setting.d.ts`：`'my_page.selectedTab': Record<string, string>`
+- `src/config/setting.ts` 的 `DEEP_KEYS`：加 `'my_page.selectedTab'`（**必须加，否则对象值会被 `mergeSetting` 丢弃**）
+
+### 11.6 版本号
+
+v8 只改了 `versionName`（26.11.29）没改 `versionCode`（仍 261129），从 v8 升 v9 会被系统认为同版本。v9 把 `package.json` 的 `versionCode` 抬到 **261130**，`versionName` 仍是 26.11.29。
+
+### 11.7 验证
+
+`npx tsc --noEmit`：本次改动文件零新增错误。
+
+MuMu 模拟器（Android 15 / x86_64，真实酷狗账号）：
+
+- 长按「收藏歌单」标签往左拖 → 「收藏歌单」与「自建歌单」位置互换；`force-stop` 重进后仍是新顺序
+- 切到「收藏歌单」→ 杀进程重进 → 仍停在「收藏歌单」（v8 必回「自建歌单」）
+- 长按歌单行「ACG」往上拖两位 → 列表立刻变为 ACG 在最前，重启后顺序保留
+- 落库确认：`AsyncStorage` 的 `@setting_v1` 里读到 `my_page.tabOrder = {"kg": ["collected","created"]}`、`my_page.selectedTab = {"kg": "collected"}`、`my_page.playlistOrder = {"kg:collected": [...] }`
+
+**v8 遗留的「拖动落点未验证」至此补齐**：v8 时用 `input draganddrop` 拖不动，v9 换成 `input motionevent DOWN → sleep → 分段 MOVE → UP`（并给足 300ms 让长按定时器触发）后，歌单行与标签页的拖动都成功复现，顺序也确实落库了。

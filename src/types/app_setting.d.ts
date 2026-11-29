@@ -147,6 +147,11 @@ declare global {
        * 我的页面顶部 Tab 的自定义顺序。key 为平台 source，value 为 tab 数组。
        */
       'my_page.tabOrder': Record<string, string[]>
+      /**
+       * 我的页面每个平台上次选中的 Tab。key 为平台 source，value 为 tab key。
+       * 用来避免每次都复位到「自建歌单」（酷狗账号里这个 tab 常常是空的）。
+       */
+      'my_page.selectedTab': Record<string, string>
 
       'theme.id': string
 
