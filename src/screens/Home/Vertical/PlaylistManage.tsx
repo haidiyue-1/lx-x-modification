@@ -588,6 +588,13 @@ const DraggableTab = memo(
     }
     useEffect(() => clearTimer, [])
 
+    // 所有回调和 index 都存进 ref，PanResponder 只创建一次。
+    // onTap 是父组件里的内联箭头函数（() => setTab(key)），每次渲染都是新引用；
+    // 如果把它放进 useMemo 依赖，拖动时 dragDx 每帧变化会让 PanResponder 反复重建，
+    // 手指刚拖一点手势就被打断，永远换不了位置。
+    const cbRef = useRef({ index, onBeginDrag, onMoveDrag, onEndDrag, onScrollStart, onScrollDrag, onTap })
+    cbRef.current = { index, onBeginDrag, onMoveDrag, onEndDrag, onScrollStart, onScrollDrag, onTap }
+
     // 这里必须「按下就接管手势」：顶部是横向 ScrollView，
     // 如果只靠 onMoveShouldSetPanResponder，横向滑动会先被 ScrollView 抢走，
     // 长按 300ms 后根本轮不到拖动 —— 之前 tab 拖不动就是这个原因。
@@ -603,11 +610,11 @@ const DraggableTab = memo(
             activatedRef.current = false
             movedRef.current = false
             clearTimer()
-            onScrollStart()
+            cbRef.current.onScrollStart()
             longPressTimer.current = setTimeout(() => {
               longPressTimer.current = null
               activatedRef.current = true
-              onBeginDrag(index)
+              cbRef.current.onBeginDrag(cbRef.current.index)
             }, TAB_LONG_PRESS_MS)
           },
           onPanResponderMove: (_e, gs) => {
@@ -620,30 +627,30 @@ const DraggableTab = memo(
                 clearTimer()
               }
               // 长按还没生效，但手指已经横向滑了：当成滚动 Tab 条
-              if (movedRef.current) onScrollDrag(gs.dx)
+              if (movedRef.current) cbRef.current.onScrollDrag(gs.dx)
               return
             }
             movedRef.current = true
-            onMoveDrag(gs.dx)
+            cbRef.current.onMoveDrag(gs.dx)
           },
           onPanResponderRelease: () => {
             clearTimer()
             if (activatedRef.current) {
               activatedRef.current = false
-              onEndDrag()
+              cbRef.current.onEndDrag()
               return
             }
             // 没进入拖动、也没明显滑动，就当成一次点击
-            if (!movedRef.current) onTap()
+            if (!movedRef.current) cbRef.current.onTap()
           },
           onPanResponderTerminate: () => {
             clearTimer()
             if (!activatedRef.current) return
             activatedRef.current = false
-            onEndDrag()
+            cbRef.current.onEndDrag()
           },
         }),
-      [index, onBeginDrag, onMoveDrag, onEndDrag, onScrollStart, onScrollDrag, onTap]
+      []
     )
 
     return (
