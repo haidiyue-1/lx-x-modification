@@ -9,6 +9,9 @@ import IsDynamicBgGlobal from './Theme/IsDynamicBgGlobal'
 import IsLandscapeStretch from './Theme/IsLandscapeStretch'
 import IsFontShadow from './Theme/IsFontShadow'
 import CustomBg from './Theme/CustomBg'
+import BgOpacity from './Theme/BgOpacity'
+import BgBlur from './Theme/BgBlur'
+import BgPreviewTip from './Theme/BgPreviewTip'
 import BottomPlayerOpacity from './Theme/BottomPlayerOpacity'
 import BottomPlayerRadius from './Theme/BottomPlayerRadius'
 import HideNavigationBar from './Basic/HideNavigationBar'
@@ -28,6 +31,9 @@ export default memo(() => {
       <IsDynamicBgGlobal />
       <IsAutoTheme />
       <CustomBg />
+      <BgPreviewTip />
+      <BgOpacity />
+      <BgBlur />
       <BottomPlayerOpacity />
       <BottomPlayerRadius />
     </Section>

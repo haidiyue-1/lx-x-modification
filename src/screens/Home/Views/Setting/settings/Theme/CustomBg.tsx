@@ -7,18 +7,20 @@ import { updateSetting } from '@/core/common'
 import FileSelect, { type FileSelectType } from '@/components/common/FileSelect'
 import { createStyle, toast } from '@/utils/tools'
 import Text from '@/components/common/Text'
+import { useI18n } from '@/lang/i18n'
 import { privateStorageDirectoryPath, mkdir, copyFile, unlink, existsFile } from '@/utils/fs'
 
 const BG_PIC_DIR = privateStorageDirectoryPath + '/backgrounds'
 
 export default memo(() => {
+  const t = useI18n()
   const customBgPath = useSettingValue('theme.customBgPicPath')
   const fileSelectRef = useRef<FileSelectType>(null)
 
   const handleSelectPath = () => {
     fileSelectRef.current?.show(
       {
-        title: '选择背景图片',
+        title: t('setting_basic_theme_custom_bg_select_title'),
         dirOnly: false,
         filter: ['jpg', 'jpeg', 'png', 'webp'],
       },
@@ -39,13 +41,18 @@ export default memo(() => {
           await copyFile(path, newPath)
           updateSetting({ 'theme.customBgPicPath': `file://${newPath}` })
           global.app_event.webdavSyncChanged('images')
-          toast('背景设置成功')
+          toast(t('setting_basic_theme_custom_bg_success'))
         } catch (error: any) {
           console.error(
             '[UI][custom_bg] set_background_image_failed:',
             error instanceof Error ? error.message : error
           )
-          toast(`设置背景图片失败: ${error.message}`, 'long')
+          toast(
+            t('setting_basic_theme_custom_bg_failed', {
+              message: error instanceof Error ? error.message : String(error),
+            }),
+            'long'
+          )
         }
       }
     )
@@ -70,15 +77,15 @@ export default memo(() => {
 
   return (
     <>
-      <SubTitle title={'自定义背景'}>
+      <SubTitle title={t('setting_basic_theme_custom_bg')}>
         {customBgPath ? (
           <Text style={styles.path} numberOfLines={2}>
-            当前: {customBgPath}
+            {t('setting_basic_theme_custom_bg_current', { path: customBgPath })}
           </Text>
         ) : null}
         <View style={styles.btns}>
-          <Button onPress={handleSelectPath}>{'选择图片'}</Button>
-          <Button onPress={handleClearPath}>{'清除背景'}</Button>
+          <Button onPress={handleSelectPath}>{t('setting_basic_theme_custom_bg_select')}</Button>
+          <Button onPress={handleClearPath}>{t('setting_basic_theme_custom_bg_clear')}</Button>
         </View>
       </SubTitle>
       <FileSelect ref={fileSelectRef} />

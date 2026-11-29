@@ -141,6 +141,8 @@ export const SETTING_SEARCH_MAP: Record<string, GroupId> = {
   setting_basic_startup_push_play_detail_screen: 'basic',
   setting_basic_theme: 'theme',
   setting_basic_theme_auto_theme: 'theme',
+  setting_basic_theme_bg_blur: 'theme',
+  setting_basic_theme_bg_opacity: 'theme',
   setting_basic_theme_bottom_player_bg_opacity: 'theme',
   setting_basic_theme_bottom_player_bg_radius: 'theme',
   setting_basic_theme_dark_theme: 'theme',

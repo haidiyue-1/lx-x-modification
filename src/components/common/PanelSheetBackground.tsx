@@ -1,14 +1,19 @@
-import { ImageBackground, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
+import { useEffectiveBgNum } from '@/store/theme/bgPreview'
 import { useWindowSize } from '@/utils/hooks'
 import { defaultHeaders } from './Image'
+import BackgroundImage from './BackgroundImage'
 
 export default () => {
   const theme = useTheme()
   const { width, height } = useWindowSize()
   const customBgPicPath = useSettingValue('theme.customBgPicPath')
+  // Follow the slider while it is being dragged, not only after it is released.
+  const picOpacity = useEffectiveBgNum('bg-opacity', theme['bg-opacity'])
+  const blur = useEffectiveBgNum('bg-blur', theme['bg-blur'])
 
   const isLandscape = width > height
   const themeBg = isLandscape
@@ -29,11 +34,10 @@ export default () => {
       style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-content-background'] }]}
     >
       {showImage ? (
-        <ImageBackground
-          style={[StyleSheet.absoluteFill, { opacity: theme['bg-opacity'] / 100 }]}
+        <BackgroundImage
+          style={[StyleSheet.absoluteFill, { opacity: picOpacity / 100 }]}
           source={source}
-          resizeMode="cover"
-          blurRadius={theme['bg-blur']}
+          blurRadius={blur}
         />
       ) : null}
     </View>

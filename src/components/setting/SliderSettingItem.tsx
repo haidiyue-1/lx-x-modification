@@ -34,6 +34,11 @@ interface Props {
    * When provided, the write happens after it resolves; a rejection skips the write.
    */
   onCommit?: (value: number) => void | Promise<void>
+  /**
+   * Called with every value while the finger is down, and with `null` once the drag ends.
+   * Used to preview the change before it is persisted. Must not write the setting.
+   */
+  onPreview?: (value: number | null) => void
 }
 
 export default memo(
@@ -47,6 +52,7 @@ export default memo(
     clampToRange = true,
     formatValue,
     onCommit,
+    onPreview,
   }: Props) => {
     const t = useI18n()
     const theme = useTheme()
@@ -60,15 +66,21 @@ export default memo(
 
     const handleSlidingStart = useCallback<NonNullable<SliderProps['onSlidingStart']>>(() => {
       setSliding(true)
-    }, [])
+      onPreview?.(base)
+    }, [base, onPreview])
 
-    const handleValueChange = useCallback<NonNullable<SliderProps['onValueChange']>>((value) => {
-      setDragValue(value)
-    }, [])
+    const handleValueChange = useCallback<NonNullable<SliderProps['onValueChange']>>(
+      (value) => {
+        setDragValue(value)
+        onPreview?.(value)
+      },
+      [onPreview]
+    )
 
     const handleSlidingComplete = useCallback<NonNullable<SliderProps['onSlidingComplete']>>(
       (value) => {
         setSliding(false)
+        onPreview?.(null)
         if (base === value) return
         const write = () => {
           updateSetting({ [settingKey]: value } as Partial<LX.AppSetting>)
@@ -79,7 +91,7 @@ export default memo(
         }
         void Promise.resolve(onCommit(value)).then(write)
       },
-      [base, onCommit, settingKey]
+      [base, onCommit, onPreview, settingKey]
     )
 
     const shown = isSliding ? dragValue : base

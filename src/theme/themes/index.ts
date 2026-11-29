@@ -622,17 +622,39 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     return Number.isFinite(n) ? n : fallback
   }
   const isBuiltinTheme = !String(theme.id || '').startsWith('user_theme')
+  /*
+    Background blur / opacity resolution order:
+      1. a value the theme editor really chose for this theme (extInfo)
+      2. the global slider (settings -> theme.blur / theme.picOpacity)
+      3. the built-in default for this kind of theme
+    Built-in themes never carry bg-blur / bg-opacity at all, so the global slider
+    drives them. Themes created in the editor always get the injected defaults
+    (bg-blur 20 / bg-opacity 60) even when the user never moved those sliders, so
+    a value equal to the injected default is treated as "not chosen" and the
+    global slider still applies; a deliberately different value (e.g. 80) wins so
+    the theme editor keeps working.
+  */
+  const EDITOR_BG_DEFAULT: Record<'bg-blur' | 'bg-opacity', number> = {
+    'bg-blur': 20,
+    'bg-opacity': 60,
+  }
   const readBgNum = (key: 'bg-blur' | 'bg-opacity', fallback: number): number => {
-    const pick = (raw: string | undefined): number | null => {
+    const pick = (raw: string | number | undefined): number | null => {
       if (raw == null || raw === '') return null
       const n = Number(raw)
       return Number.isFinite(n) ? n : null
     }
     const current = pick(theme.config.extInfo[key])
-    if (current != null) return current
     const other = pick(theme.darkConfig?.extInfo?.[key])
-    if (other != null) return other
-    return fallback
+    const themeValue = current ?? other
+    if (themeValue != null && Math.round(themeValue) !== EDITOR_BG_DEFAULT[key]) return themeValue
+    const globalValue = pick(
+      key === 'bg-opacity'
+        ? settingState.setting['theme.picOpacity']
+        : settingState.setting['theme.blur']
+    )
+    if (globalValue != null) return globalValue
+    return themeValue ?? fallback
   }
   const surfaceBase = surfaceColor('c-surface', theme.isDark ? 0.06 : 0.04)
   const surfaceElevated = surfaceColor('c-surface-elevated', theme.isDark ? 0.1 : 0.07)

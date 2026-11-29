@@ -20,7 +20,8 @@ import commonState from '@/store/common/state'
 import { navigations } from '@/navigation'
 
 import { openToolPage } from '@/core/toolOverlay'
-import ImageBackground from '@/components/common/ImageBackground'
+import { useEffectiveBgNum } from '@/store/theme/bgPreview'
+import BackgroundImage from '@/components/common/BackgroundImage'
 import { defaultHeaders } from '@/components/common/Image'
 import { useWindowSize } from '@/utils/hooks'
 import { getPageScale } from '@/utils/pixelRatio'
@@ -274,8 +275,9 @@ export default memo(() => {
   const showExitBtn = useSettingValue('common.showExitBtn')
   const showSidebarFooter = useSettingValue('common.showSidebarFooter')
   const customBgPicPath = useSettingValue('theme.customBgPicPath')
-  const blur = theme['bg-blur'] ?? 0
-  const picOpacity = theme['bg-opacity']
+  // Follow the slider while it is being dragged, not only after it is released.
+  const blur = useEffectiveBgNum('bg-blur', theme['bg-blur'] ?? 0)
+  const picOpacity = useEffectiveBgNum('bg-opacity', theme['bg-opacity'])
 
   const isDynamicBg = useSettingValue('theme.dynamicBg')
   const dynamicBgGlobal = useSettingValue('theme.dynamicBgGlobal')
@@ -370,11 +372,10 @@ export default memo(() => {
         style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-content-background'] }]}
       />
       {showSidebarBg && !isPresetBg ? (
-        <ImageBackground
+        <BackgroundImage
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
           source={staticBgSource}
-          resizeMode="cover"
           blurRadius={blur}
         >
           <View
@@ -384,7 +385,7 @@ export default memo(() => {
               opacity: 1 - picOpacity / 100,
             }}
           />
-        </ImageBackground>
+        </BackgroundImage>
       ) : null}
       {isDarkMode && !isPresetBg ? (
         <View

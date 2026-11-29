@@ -456,28 +456,34 @@ export default forwardRef<MusicListType, MusicListProps>(
 
     const handlePlayList: OnlineListProps['onPlayList'] = (index) => {
       const listDetailInfo = songlistState.listDetailInfo
-      const clicked = listDetailInfo.list[index]
+      /*
+        `index` is a position in the list **currently rendered by OnlineList**, which is the
+        filtered subset while a search is active. This used to be resolved through
+        `songlistState.listDetailInfo.list`, but that store slot is written by `onListUpdate`
+        with whatever the list is showing - so on the first press it still matched the filtered
+        list (correct), and every press after that was mapped against a list whose index 0..n
+        no longer described the same songs. The result was the reported bug: only the first
+        tap played the tapped song, later taps played whatever sat at that index in the
+        unfiltered playlist.
+        Reading the rendered list (and falling back to the full playlist only to keep the play
+        queue complete) keeps the index -> song mapping exact in both states.
+      */
+      const displayed = listRef.current?.getList() ?? []
+      const clicked = displayed[index]
       const fullList = fullListRef.current
       const fullIndex = clicked ? fullList.findIndex((m) => m.id === clicked.id) : -1
+      const queueList = fullIndex > -1 ? fullList : displayed
       const playIndex = fullIndex > -1 ? fullIndex : index
       console.log(
-        `[LIST][detail][play_index_map] search=${searchText.trim() ? 'Y' : 'N'} clicked_index=${index} clicked="${clicked?.name}" full_index=${fullIndex} play_index=${playIndex}`
+        `[LIST][detail][play_index_map] search=${searchTextRef.current.trim() ? 'Y' : 'N'} clicked_index=${index} displayed_count=${displayed.length} clicked="${clicked?.name}" full_index=${fullIndex} play_index=${playIndex}`
       )
 
+      if (!queueList.length) return
       if (useLocalData) {
-        void playLocalList(
-          listDetailInfo.id,
-          fullList.length ? fullList : listDetailInfo.list,
-          playIndex
-        )
+        void playLocalList(listDetailInfo.id, queueList, playIndex)
         return
       }
-      void handlePlay(
-        listDetailInfo.id,
-        listDetailInfo.source,
-        fullList.length ? fullList : listDetailInfo.list,
-        playIndex
-      )
+      void handlePlay(listDetailInfo.id, listDetailInfo.source, queueList, playIndex)
     }
 
     const handleRefresh: OnlineListProps['onRefresh'] = () => {
@@ -561,6 +567,18 @@ export default forwardRef<MusicListType, MusicListProps>(
 
     const handleListUpdate = useCallback((newList: LX.Music.MusicInfoOnline[]) => {
       if (isUnmountedRef.current) return
+      /*
+        While a search is active `newList` is only the filtered subset. Writing it into the
+        store would make every consumer of `listDetailInfo.list` (play all, the cache-hit path
+        of `loadList`, the scroll-to-song check) believe the playlist itself shrank, and it is
+        the other half of the index-mapping bug. Merge in-place song edits by id instead and
+        leave the full playlist intact.
+      */
+      if (searchTextRef.current.trim()) {
+        const updated = new Map(newList.map((m) => [m.id, m]))
+        fullListRef.current = fullListRef.current.map((m) => updated.get(m.id) ?? m)
+        return
+      }
       songlistState.listDetailInfo.list = newList
     }, [])
 

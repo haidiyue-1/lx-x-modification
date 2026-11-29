@@ -24,4 +24,16 @@ export default async (setting: LX.AppSetting) => {
   global.state_event.on('themeUpdated', (theme) => {
     StatusBar.setBarStyle(theme.isDark ? 'light-content' : 'dark-content')
   })
+
+  /*
+    Background blur / opacity are global settings again (theme.blur /
+    theme.picOpacity). They are baked into the active theme by getTheme(), so a
+    slider move has to rebuild and apply the theme. applyTheme() is called
+    directly because setTheme() would skip it when the theme id and isDark are
+    unchanged - which is exactly the slider case.
+  */
+  global.state_event.on('configUpdated', (keys) => {
+    if (!keys.includes('theme.blur') && !keys.includes('theme.picOpacity')) return
+    void getTheme().then(applyTheme)
+  })
 }

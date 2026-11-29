@@ -308,12 +308,17 @@ export const initSetting = async () => {
     setting['list.isShowAlbumName'] = false
   }
 
-  if (
-    setting &&
-    typeof setting['theme.picOpacity'] === 'number' &&
-    setting['theme.picOpacity'] < 30
-  ) {
-    setting['theme.picOpacity'] = 30
+  /*
+    Background opacity used to be a theme-editor-only value, and the old build
+    clamped it to >= 30 here. The setting is a first-class slider again
+    (setting_basic_theme_bg_opacity, 0-100), so only guard the range; 0 must stay
+    reachable ("background fully hidden").
+  */
+  if (setting && typeof setting['theme.picOpacity'] === 'number') {
+    const picOpacity = setting['theme.picOpacity']
+    if (!Number.isFinite(picOpacity) || picOpacity < 0 || picOpacity > 100) {
+      setting['theme.picOpacity'] = Math.min(100, Math.max(0, Math.round(picOpacity || 0)))
+    }
   }
 
   if (setting && compareVer((setting.version as string) ?? '', '2.10') < 0) {

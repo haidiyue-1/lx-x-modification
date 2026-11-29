@@ -1,0 +1,234 @@
+# 修复说明 —— 相对官方 26.11.28 的改动
+
+> 对照基线：上游 `WalnutBai/lx-lxwalnut-music-mobile` 的 **26.11.28** 源码
+> 本仓库的改动 **全部由 AI 完成**，未经人工逐行审查。
+
+---
+
+## 一、和官方 26.11.28 相比改了什么（总览）
+
+两件主事，对应两个明确的需求：
+
+1. **修一个 bug**：歌单里搜索歌曲后，点击播放对不上号。
+   改动文件：`src/screens/SonglistDetail/MusicList.tsx`（1 个文件）
+
+2. **把被删掉的背景设置加回来**，并做到「拖动时实时看得见效果」：
+   - 新增「背景图片不透明度」「背景模糊度」两个滑块
+   - 这两个值原来在代码里已经是死值，这次打通了「设置 → 主题 → 实际渲染」的整条链路
+   - 拖动滑块时背景立刻跟着变，松手自动保存，且不闪白
+   - 改动/新增文件：18 个（含 i18n、设置搜索索引、主题取值逻辑、三个背景渲染点、一个原生实时模糊封装组件）
+
+另外顺手修了两处不顺手的地方（见第五节），以及一份没有恢复的清单及原因（见第六节）。
+
+---
+
+## 二、Bug：歌单里搜索歌曲后，点击播放对不上（已修复）
+
+**现象**
+
+音乐库 → 歌单 → 搜索，搜完后点第一首是对的，之后每点一首，实际播放的都是「原始歌单里同样位置」的那首歌，跟点的不是一回事。列表左侧显示的序号也跟着乱。
+
+**原因**
+
+26.11.28 把列表改成了「全量列表 + 显示列表」两套结构的写法。列表把点击事件抛出来的时候，给的是「当前显示列表里的下标」，而歌单详情页取歌的时候，用的是「歌单详情 store 里的列表」。没搜索时这两个列表一致，所以一切正常；一旦搜索，显示列表被过滤变短了，下标就对不上，于是只有第一次点击（过滤列表和全量列表还恰好同序）是对的。
+
+**这不是历史遗留问题，是 26.11.28 这次重构自身引入的回归。**
+
+**改法**（`src/screens/SonglistDetail/MusicList.tsx` 的 `handlePlayList`）
+
+先用「当前渲染列表 + 渲染下标」取出被点击的那首歌，再用歌曲 id 去全量列表里找它真正的播放位置：
+
+```ts
+const displayed = listRef.current?.getList() ?? []
+const clicked = displayed[index]
+const fullIndex = clicked
+  ? fullList.findIndex((m) => m.id === clicked.id)
+  : -1
+const queueList = fullIndex > -1 ? fullList : displayed
+const playIndex = fullIndex > -1 ? fullIndex : index
+```
+
+这样「播放哪首歌」由 id 决定，不再依赖下标巧合；播放队列仍然用全量列表，所以在搜索结果里点歌，播放完这一首之后接着播放的是整个歌单，行为不变。
+
+另外两处配套修正：
+
+- `handleListUpdate` 在搜索状态下不再把过滤结果写回歌单详情的 store 列表，只按 id 合并回内部的全量引用。
+- `ensureFullList` 在搜索状态下不会再把结果覆盖到显示列表上。
+
+**核查范围**：其它也用同一个点击回调的页面（专辑详情、歌手详情、搜索页、相似歌曲）本来就是「显示列表 + 显示下标」的一致写法，逐个看过，只有歌单详情这一处错位。
+
+---
+
+## 三、被删掉的背景设置加回来（不透明度 / 模糊度）
+
+### 新增两个设置项（设置 → 主题 → 「自定义背景」下方）
+
+| 设置项 | 范围 |
+| --- | --- |
+| 背景图片不透明度 | 0 – 100 |
+| 背景模糊度 | 0 – 30 |
+
+两个滑块拖动时背景实时变化，松手才写设置。
+
+### 为什么「光加界面」没用
+
+26.11.28 把和背景有关的一批设置整体删掉后，`theme.picOpacity` / `theme.blur` 这两个值在代码里已经变成死值 —— 只剩迁移代码还在写它，没有任何一处读它、渲染它。所以这次把整条链路都接上了：
+
+1. **取值优先级**（`src/theme/themes/index.ts` 的 `readBgNum`）
+   主题编辑器里明确设过的值优先 → 否则用全局设置 → 否则用内置默认。
+   这里有个坑要特别处理：主题编辑器会给每个用户主题注入 `bg-blur=20` / `bg-opacity=60` 的默认值，如果简单「主题值优先」，没动过编辑器的主题就会被永久锁在 60，全局滑块怎么拖都没反应。所以约定「等于注入默认值 = 视为没选过」，交给全局滑块。
+
+2. **改动后立即生效**（`src/core/init/theme.ts`）
+   订阅 `configUpdated`，值一变就重建主题并 `applyTheme`。不能走 `setTheme(id)`，它遇到同 id 同暗色会直接 `return` 跳过。
+
+3. **三个渲染点全部接上**
+   - `src/components/PageContent.tsx` —— 页面背景
+   - `src/components/common/PanelSheetBackground.tsx` —— 弹层背景
+   - `src/screens/Home/Vertical/DrawerNav.tsx` —— 侧边栏背景
+
+4. **去掉了启动时的一段旧钳制**（`src/config/setting.ts`）
+   原来每次启动都会把背景不透明度抬到 ≥ 30，会让「完全不透明」这一段在下次启动被改回去。现在只做 0–100 的范围守卫，下限真的到得了 0。
+
+5. **设置页搜索能搜到**
+   `src/core/settingSearchIndex.ts` 补了两条索引。
+
+6. **文案简繁双语**
+   `src/lang/zh-cn.json`、`src/lang/zh-tw.json` 都加了。两个滑块下面还有一行说明文字，讲清楚「拖动即时预览 / 只对自定义背景图和动态背景生效，内置主题自带的壁纸不受影响」 —— 默认主题 `editorial` 本身没有壁纸，不加提示会以为滑块坏了。
+
+### 拖动时实时预览是怎么做的（不是「松手才刷新」）
+
+新增 `src/store/theme/bgPreview.ts`，一个轻量的「预览值」订阅仓库：
+
+- 拖动过程中只更新这个仓库，不去改设置、不去重建主题（`getTheme()` 要读盘而且异步，每帧调会把界面拖卡）；松手时才写一次设置，然后由主题重建把真实值接上。
+- 松手后预览值保留最多 4 秒，等主题重建追上来，值一旦相等就自动撤销覆盖 —— 既不会「松手闪一下旧值」，也不会永久挡住以后的主题切换。
+- 不透明度跟手不节流；模糊度做了 80ms 节流。
+- `PageContent` 把背景拆成了独立的 `BgImageLayer` 组件，保证拖动时只有背景这一层重绘，列表页不掉帧。
+
+### 拖动模糊度时不再闪白屏（这一条做过逐帧验证）
+
+之前的做法是给图片设 `blurRadius`。读 React Native 0.73 的原生源码（`ReactImageView.java`）可以确认：每次把 `blurRadius` 设成新值，它都会把自身标脏（`mIsDirty = true`），然后在 `maybeUpdateView()` 里把整个 Drawee controller 重建一遍 —— 图片重新解码、重新跑一遍 box blur。重建的空窗期里 ImageView 没有内容，露出底下那层 `backgroundColor`（主题的 `c-root-background`，浅色），所以拖动时会看到白闪。另一种常见做法（给 `Image` 加 `fadeDuration={0}`）只能去掉 300ms 淡入动画，空窗帧依然存在，照样闪。
+
+**这次的改法**：不再用 `Image` 自带的 `blurRadius`，改用项目里已经带着、但之前一直没被前端使用的原生实时模糊组件 `BlurBackdropView`：
+
+```
+android/app/src/main/java/com/lxwalnut/music/mobile/blur/BlurBackdropViewManager.java
+```
+
+- API 31+ 走 `RenderEffect.createBlurEffect()`，GPU 实时高斯，改半径只是换一个 effect，不需要重新解码图片，没有空窗帧；
+- API < 31 自动回退到 RenderScript（`ScriptIntrinsicBlur`）。
+
+新增 `src/components/common/BackgroundImage.tsx`，把「Image + BlurBackdropView 包裹」封成和 `ImageBackground` 同样用法的组件，上面三个渲染点全部换过来。
+
+半径做了对齐换算：`Image.blurRadius` 内部是 `(dp*density)/2` 像素，`BlurBackdropView` 是 `dp*density`，所以传进去前统一除以 2，原有模糊强度不变（传 0 就是完全不模糊）。
+
+### 这一条的验证方式（不是只看代码）
+
+在 Android 15 / x86_64 模拟器上装 x86_64 包，用高频细节测试图（棋盘格 + 彩条 + 斜线）做背景，录屏拖动「背景模糊度」4 秒，再逐帧算清晰度：
+
+| 位置 | 清晰度指标 |
+| --- | --- |
+| 起始（blur≈30） | 11.66 |
+| 拖到最糊端 | 4.40 |
+| 回拖过程 | 4.75 → 5.72 → 6.73 → 8.05 → 9.46 → 11.33 |
+
+单调平滑回升，每帧约 +0.19，无跳变。全程画面平均亮度只在 167.6 ~ 168.2 之间浮动（差异 < 1），没有任何一帧出现白屏级亮度跳变（真白屏会到 200+）。也对比看了首尾帧：糊的一端是柔化的大色块，清的一端棋盘格锐利，说明模糊强度确实跟着手指实时变化。
+
+**补充**：项目里原来就有一个原生实时模糊组件没被用起来（就是上面那个 `BlurBackdropView`），这次只是把它接上，没有引入新依赖，也没有改原生 Java 代码。
+
+---
+
+## 四、顺手修掉的两处「不顺手」
+
+- **「自定义背景」这一块原来是全硬编码简体中文**（标题、两个按钮、toast、文件选择框标题都是写死的字符串），繁体用户界面会看到简体。现在全部走 i18n，简繁都有。
+- 新增的滑块说明文字、两个滑块标题同样做了简繁两套。
+
+---
+
+## 五、没有恢复的项（及原因，不是漏做）
+
+26.11.28 删掉的和背景/主题相关的设置还有几项，这次没有加回来：
+
+- **「隐藏深色背景图」**
+  这一项在老版 26.09.28 里其实也没有任何消费点（改了不生效），26.11.28 已经把它改成了主题级的 `enable-dark-mask`（在主题编辑器里配，按主题分别设置）。恢复一个无效的全局开关没有意义。
+
+- **「侧边栏跟随主题 / 侧边栏跟随动态背景」**
+  现在是由主题 id 自动推断（`user_theme_*` 就走跟随），不再需要开关；加回来会和现有逻辑打架。
+
+- **「主题模糊渐变」「分区与子容器不透明度」**
+  这两项在 26.09.28 版源码里也查不到实现，属于别的版本线，不在这次恢复范围。
+
+这几项如果确实需要，可以另开 Issue 单独做。
+
+---
+
+## 六、构建与验证情况（如实说明）
+
+- **全量 TypeScript 检查**：本次改动的文件零错误。还剩两条原版就有的预存在错误，与本次改动无关（把文件换回原始版本报同样的错，已逐个比对确认）：
+  - `src/screens/PlayDetail/Vertical/StyleTwo.tsx` 的索引类型告警
+  - `src/utils/webdav.ts` 的两处类型告警
+
+- **产物校验**：包内 `assets/index.android.bundle` 为 Hermes 字节码，已确认 `setting_basic_theme_bg_opacity` / `setting_basic_theme_bg_blur` / `setting_basic_theme_bg_preview_tip` / `useEffectiveBgNum` / `endBgPreviewDrag` 等符号都在包里；UTF-16LE 编码的中文文案「背景图片不透明度」「背景模糊度」「拖动下方的背景滑块…」也都能在包里搜到。
+
+- **包信息**：`com.lxwalnut.music.mobile` / versionCode `261128` / versionName `26.11.28` / minSdk 21 / targetSdk 29 / compileSdk 35。
+
+- **签名**：本仓库构建出的包使用本机自生成的证书（证书 DN `CN=LX Walnut, OU=Mobile, O=LX, L=CN, ST=CN, C=CN`，SHA-256 `189899dd9678242a6a5c86d65b1a4c41389477e35bc6f36ba74caa2262ccad57`），**与官方原包不一致**。Android 不允许签名不同的同包名应用覆盖安装，所以从官方版升级需要先卸载，或先备份再恢复。证书文件不入库（见 `.gitignore`）。
+
+- **实机验证**：在 Android 15 / x86_64 模拟器上装了 x86_64 包，实测了「背景模糊度」拖动逐帧（数据见第三节）；主题页里四个滑块、「自定义背景 / 选择图片 / 清除背景」、新增说明文字都确认显示正常。
+
+- **局限**：真机（arm64 手机）没有设备可测，只测了模拟器的 x86_64 路径。`RenderEffect` 在 API 31+ 是系统标准接口，arm64 手机上走的是同一条代码路径，但没有在真机上跑过。如果装上后发现任何异常，欢迎提 Issue 反馈现象。
+
+---
+
+## 七、源码与重新打包
+
+相对官方 26.11.28 源码，改动/新增的文件如下（已用 md5 逐文件比对官方原始源码确认，除下列文件外其余全部字节相同）。
+
+### 修改的源码（13 个）
+
+```
+src/screens/SonglistDetail/MusicList.tsx          ← Bug 修复
+src/components/PageContent.tsx                    ← 页面背景
+src/components/common/PanelSheetBackground.tsx    ← 弹层背景
+src/screens/Home/Vertical/DrawerNav.tsx           ← 侧边栏背景
+src/components/setting/SliderSettingItem.tsx      ← 滑块加 onPreview
+src/theme/themes/index.ts                         ← 取值优先级
+src/core/init/theme.ts                            ← 值变即重建主题
+src/config/setting.ts                             ← 去掉 30 的下限钳制
+src/core/settingSearchIndex.ts                    ← 设置搜索索引
+src/screens/Home/Views/Setting/settings/ThemeScreen.tsx
+src/screens/Home/Views/Setting/settings/Theme/CustomBg.tsx
+src/lang/zh-cn.json
+src/lang/zh-tw.json
+```
+
+### 新增的源码（5 个）
+
+```
+src/screens/Home/Views/Setting/settings/Theme/BgOpacity.tsx
+src/screens/Home/Views/Setting/settings/Theme/BgBlur.tsx
+src/screens/Home/Views/Setting/settings/Theme/BgPreviewTip.tsx
+src/store/theme/bgPreview.ts
+src/components/common/BackgroundImage.tsx          ← 原生实时模糊封装
+```
+
+### 构建相关（1 个）
+
+`metro.config.js` —— 仅构建用：让 Metro 不去监听 `android/build` 等原生产物目录，否则打 Release 包时会和 Gradle 抢目录而崩溃；不影响运行时行为。
+
+### 打包时自动产生的（不需要手改）
+
+- `package-lock.json`（`npm install` 生成）
+- `src/config/buildInfo.ts`（`scripts/generate-build-info.js` 生成）
+
+### 重新打包
+
+```bash
+npm install
+cd android && ./gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a
+```
+
+要出模拟器用的包就写 `-PreactNativeArchitectures=arm64-v8a,x86_64`。若 Gradle 拉不到 maven 仓库，可以挂一个镜像 init 脚本（`-I <path>/init.gradle`）。`android/local.properties` 不入库，换机器时自己新建一行 `sdk.dir=<你的 SDK 路径>`。
+
+> **关于签名**：本仓库**不包含**任何签名证书与密码。要自己构建可安装包，请自备 keystore 并在 `android/keystore.properties`（不入库）里配置，或使用 debug 签名。用自己生成的证书意味着与官方包签名不同，无法覆盖安装官方版。
+>
+> **这套证书是自签的测试证书，不要拿去上架任何应用商店。**

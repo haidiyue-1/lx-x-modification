@@ -3,14 +3,16 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useTheme } from '@/store/theme/hook'
 import themeState from '@/store/theme/state'
 import { useWindowSize } from '@/utils/hooks'
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import PageBackground from '@/components/common/PageBackground'
+import BackgroundImage from '@/components/common/BackgroundImage'
 
 import { defaultHeaders } from './common/Image'
 import SizeView from './SizeView'
 import { useBgPic } from '@/store/common/hook'
 
 import { useSettingValue } from '@/store/setting/hook'
+import { useEffectiveBgNum } from '@/store/theme/bgPreview'
 
 import { DARK_MASK_COLOR } from '@/theme'
 import MusicFreeBackground from '@/screens/PlayDetail/components/MusicFreeBackground'
@@ -27,6 +29,53 @@ interface Props {
   plainBlurBackground?: boolean
   simplifyBackground?: boolean
 }
+
+interface BgImageLayerProps {
+  source: React.ComponentProps<typeof ImageBackground>['source']
+  isPresetThemeBg: boolean
+  contentBackgroundColor: string
+  /** Theme values; the live slider preview overrides them while dragging. */
+  themePicOpacity: number
+  themeBlur: number
+}
+
+/*
+  Kept as its own component on purpose: the two background sliders publish a preview value
+  on every frame, and only this layer should re-render for it. Rendering it inline would
+  re-render the whole page subtree (all lists under this PageContent) on every slider frame.
+*/
+const BgImageLayer = memo(
+  ({
+    source,
+    isPresetThemeBg,
+    contentBackgroundColor,
+    themePicOpacity,
+    themeBlur,
+  }: BgImageLayerProps) => {
+    const picOpacity = useEffectiveBgNum('bg-opacity', themePicOpacity)
+    const blur = useEffectiveBgNum('bg-blur', themeBlur)
+
+    return (
+      <BackgroundImage
+        style={{ flex: 1 }}
+        source={source}
+        // Blurring is done by the native backdrop view, so the picture itself
+        // never has to be re-decoded while the slider moves (that was the flash).
+        blurRadius={isPresetThemeBg ? 0 : blur}
+      >
+        {isPresetThemeBg ? null : (
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: contentBackgroundColor,
+              opacity: 1 - picOpacity / 100,
+            }}
+          />
+        )}
+      </BackgroundImage>
+    )
+  }
+)
 
 export default ({
   children,
@@ -57,16 +106,9 @@ export default ({
     opacity: 1 - immersiveCoverFadeValue.value,
   }))
 
-  const themePicOpacity = theme['bg-opacity']
-  const themeBlur = theme['bg-blur']
   const isAutoTheme = useSettingValue('common.isAutoTheme')
   const isDarkThemeSetting = useSettingValue('common.isDarkTheme')
   const isDarkMode = isAutoTheme ? themeState.shouldUseDarkColors : isDarkThemeSetting
-
-  const picOpacity = themePicOpacity
-  const blur = themeBlur
-
-  const BLUR_RADIUS = blur
 
   const contentComponent = useMemo(() => {
     const isLandscape = windowSize.width > windowSize.height
@@ -126,22 +168,13 @@ export default ({
           }}
         >
           {bgSource == null ? null : (
-            <ImageBackground
-              style={{ flex: 1 }}
+            <BgImageLayer
               source={bgSource}
-              resizeMode="cover"
-              blurRadius={isPresetThemeBg ? undefined : BLUR_RADIUS}
-            >
-              {isPresetThemeBg ? null : (
-                <View
-                  style={{
-                    flex: 1,
-                    backgroundColor: theme['c-content-background'],
-                    opacity: 1 - picOpacity / 100,
-                  }}
-                />
-              )}
-            </ImageBackground>
+              isPresetThemeBg={isPresetThemeBg}
+              contentBackgroundColor={theme['c-content-background']}
+              themePicOpacity={theme['bg-opacity']}
+              themeBlur={theme['bg-blur']}
+            />
           )}
           {darkMaskEnabled ? (
             <View
@@ -187,8 +220,6 @@ export default ({
     forceDynamicBg,
     windowSize.height,
     windowSize.width,
-    BLUR_RADIUS,
-    picOpacity,
     disableBackground,
     plainBlurBackground,
     immersiveCover,
