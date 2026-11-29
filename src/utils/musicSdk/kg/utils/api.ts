@@ -786,6 +786,10 @@ export async function getUserPlaylists(
         cover = cover.replace('{size}', '400')
       }
       const isFavorites = item.is_def === 2
+      // is_def=1 is KuGou's system "默认收藏" playlist: not user-created, always empty for
+      // most accounts and never meant to sit in the user's own list (the reference client
+      // shiyin-music hides it the same way, see PlaylistSummary.isSystemDefaultCollect).
+      const isSystemDefaultCollect = item.is_def === 1
       const isCollected = item.list_create_userid !== myUserId || item.type === 1
       return {
         id: item.global_collection_id || String(item.listid),
@@ -796,11 +800,12 @@ export async function getUserPlaylists(
         desc: item.intro || '',
         isFavorites,
         isDef: item.is_def || 0,
+        isSystemDefaultCollect,
         isCollected,
       }
     })
-    const createdList = allList.filter((p: any) => !p.isCollected)
-    const collectedList = allList.filter((p: any) => p.isCollected)
+    const createdList = allList.filter((p: any) => !p.isCollected && !p.isSystemDefaultCollect)
+    const collectedList = allList.filter((p: any) => p.isCollected && !p.isSystemDefaultCollect)
     createdList.sort((a: any, b: any) => {
       if (a.isDef === 2) return -1
       if (b.isDef === 2) return 1

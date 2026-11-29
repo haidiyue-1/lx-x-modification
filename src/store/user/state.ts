@@ -45,6 +45,10 @@ export interface KgPlaylistInfo {
   songCount: number
   desc: string
   isCollected?: boolean
+  /** KuGou `is_def` raw value: 2 = 我喜欢, 1 = 系统「默认收藏」 */
+  isDef?: number
+  /** KuGou 系统「默认收藏」歌单（is_def=1），非用户自建，列表中不展示 */
+  isSystemDefaultCollect?: boolean
 }
 
 export interface InitState {
