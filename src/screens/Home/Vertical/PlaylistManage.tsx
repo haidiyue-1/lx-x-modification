@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Animated,
   Dimensions,
@@ -12,6 +12,7 @@ import {
 import { useI18n } from '@/lang'
 import { useSurface, useTheme } from '@/store/theme/hook'
 import { useMyList } from '@/store/list/hook'
+import { useSettingValue } from '@/store/setting/hook'
 import { getListMusics } from '@/core/list'
 import listState from '@/store/list/state'
 import { LIST_IDS } from '@/config/constant'
@@ -55,6 +56,13 @@ import {
   TxSubscribedAlbumRow,
 } from '@/screens/Home/Views/TxSubscribedAlbums'
 import { useFollowedArtistRows, FollowedArtistRow } from '@/screens/Home/Views/FollowedArtists'
+import {
+  applyStoredOrder,
+  moveItem,
+  orderKey,
+  saveOrder,
+  saveTabOrder,
+} from './mineOrder'
 
 export type ListRow = {
   id: string
@@ -174,11 +182,21 @@ export const usePlaylistManage = ({
   const txAlbums = useTxSubscribedAlbums()
   const wyArtists = useWyFollowedArtists()
 
-  const tabs = useMemo<ManageTab[]>(() => {
+  const storedTabOrder = useSettingValue('my_page.tabOrder')
+  const storedPlaylistOrder = useSettingValue('my_page.playlistOrder')
+
+  const defaultTabs = useMemo<ManageTab[]>(() => {
     if (source === 'wy') return ['created', 'collected', 'albums', 'artists']
     if (source === 'tx') return ['created', 'collected', 'albums']
     return ['created', 'collected']
   }, [source])
+
+  // 顶部 Tab 也允许用户拖动排序，存的是 tab key 数组
+  const tabs = useMemo<ManageTab[]>(() => {
+    const saved = storedTabOrder?.[source]
+    if (!Array.isArray(saved) || saved.length === 0) return defaultTabs
+    return applyStoredOrder(defaultTabs, saved, (key) => key)
+  }, [defaultTabs, source, storedTabOrder])
 
   useEffect(() => {
     setTab((prev) => (tabs.includes(prev) ? prev : 'created'))
@@ -240,21 +258,24 @@ export const usePlaylistManage = ({
 
   const rows = useMemo<ListRow[]>(() => {
     if (tab === 'albums' || tab === 'artists') return []
-    if (source !== 'local') {
-      const list = tab === 'created' ? platformData.created : platformData.collected
-      return list.map((p) => ({
+    const build = (list: any[], origin: MyListCategory): ListRow[] =>
+      list.map((p) => ({
         id: p.id,
         name: p.name,
         covers: [],
         cover: p.cover,
         total: p.songCount,
-        origin: tab,
+        origin,
         listInfo: null,
         userIndex: -1,
         onlineInfo: p.info,
       }))
+    if (source !== 'local') {
+      const list = tab === 'created' ? platformData.created : platformData.collected
+      const built = build(list, tab)
+      return applyStoredOrder(built, storedPlaylistOrder?.[orderKey(source, tab)] ?? [], (r) => r.id)
     }
-    return listsByOrigin[tab].map((list) => ({
+    const localRows = listsByOrigin[tab].map((list) => ({
       id: list.id,
       name: list.name,
       origin: getUserListOrigin(list),
@@ -265,7 +286,20 @@ export const usePlaylistManage = ({
       userIndex: userLists.findIndex((l) => l.id === list.id),
       onlineInfo: null,
     }))
-  }, [source, tab, platformData, listsByOrigin, infoMap, userLists])
+    return applyStoredOrder(
+      localRows,
+      storedPlaylistOrder?.[orderKey(source, tab)] ?? [],
+      (r) => r.id
+    )
+  }, [
+    source,
+    tab,
+    platformData,
+    listsByOrigin,
+    infoMap,
+    userLists,
+    storedPlaylistOrder,
+  ])
 
   const createdCount =
     source === 'local' ? listsByOrigin.created.length : platformData.created.length
@@ -442,10 +476,20 @@ export const usePlaylistManage = ({
     setNameDialog({ mode: 'rename', item })
   }, [])
 
+  const moveTab = useCallback(
+    (from: number, to: number) => {
+      const next = moveItem(tabs as string[], from, to)
+      if (next === tabs) return
+      saveTabOrder(source, next)
+    },
+    [tabs, source]
+  )
+
   return {
     tab,
     setTab,
     tabs,
+    moveTab,
     tabCount,
     tabLabel,
     rows,
@@ -473,12 +517,147 @@ export const usePlaylistManage = ({
 
 type PlaylistManageState = ReturnType<typeof usePlaylistManage>
 
+const TAB_LONG_PRESS_MS = 300
+
+/**
+ * 顶部 Tab 的可拖动外壳：长按 300ms 后进入拖动状态，左右移动按各 Tab 的实际宽度
+ * 计算目标位置，松手时把新的 Tab 顺序写进 my_page.tabOrder。
+ */
+const DraggableTab = memo(
+  ({
+    tabKey,
+    index,
+    width,
+    dragging,
+    onMeasure,
+    onBeginDrag,
+    onMoveDrag,
+    onEndDrag,
+    children,
+  }: {
+    tabKey: string
+    index: number
+    width: number
+    dragging: boolean
+    onMeasure: (index: number, width: number) => void
+    onBeginDrag: (index: number) => void
+    onMoveDrag: (dx: number) => void
+    onEndDrag: () => void
+    children: ReactNode
+  }) => {
+    const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const activatedRef = useRef(false)
+
+    const clearTimer = () => {
+      if (longPressTimer.current != null) {
+        clearTimeout(longPressTimer.current)
+        longPressTimer.current = null
+      }
+    }
+    useEffect(() => clearTimer, [])
+
+    const panResponder = useMemo(
+      () =>
+        PanResponder.create({
+          onStartShouldSetPanResponder: () => false,
+          onStartShouldSetPanResponderCapture: () => false,
+          onMoveShouldSetPanResponder: () => activatedRef.current,
+          onPanResponderTerminationRequest: () => false,
+          onPanResponderGrant: () => {},
+          onPanResponderMove: (_e, gs) => {
+            if (!activatedRef.current) return
+            onMoveDrag(gs.dx)
+          },
+          onPanResponderRelease: () => {
+            if (!activatedRef.current) return
+            activatedRef.current = false
+            onEndDrag()
+          },
+          onPanResponderTerminate: () => {
+            if (!activatedRef.current) return
+            activatedRef.current = false
+            onEndDrag()
+          },
+        }),
+      [onMoveDrag, onEndDrag]
+    )
+
+    const handlePressIn = () => {
+      clearTimer()
+      activatedRef.current = false
+      longPressTimer.current = setTimeout(() => {
+        longPressTimer.current = null
+        activatedRef.current = true
+        onBeginDrag(index)
+      }, TAB_LONG_PRESS_MS)
+    }
+
+    return (
+      <View
+        onLayout={(e) => onMeasure(index, e.nativeEvent.layout.width)}
+        onTouchStart={handlePressIn}
+        onTouchEnd={clearTimer}
+        onTouchCancel={clearTimer}
+        onTouchMove={clearTimer}
+        style={dragging ? styles.tabDragging : null}
+        {...panResponder.panHandlers}
+      >
+        {children}
+      </View>
+    )
+  }
+)
+
 export const PlaylistTabs = memo(
   ({ state, onOpenMylist }: { state: PlaylistManageState; onOpenMylist?: () => void }) => {
     const theme = useTheme()
     const surface = useSurface()
     const t = useI18n()
-    const { tabs, tab, setTab, tabCount, tabLabel, canCreate, handleCreate } = state
+    const { tabs, tab, setTab, tabCount, tabLabel, canCreate, handleCreate, moveTab, source } = state
+    const widthsRef = useRef<number[]>([])
+    const [dragFrom, setDragFrom] = useState<number | null>(null)
+    const [dragDx, setDragDx] = useState(0)
+
+    const handleMeasure = useCallback((index: number, width: number) => {
+      widthsRef.current[index] = width
+    }, [])
+
+    const handleBeginDrag = useCallback((index: number) => {
+      setDragFrom(index)
+      setDragDx(0)
+    }, [])
+
+    const handleMoveDrag = useCallback((dx: number) => {
+      setDragDx(dx)
+    }, [])
+
+    const handleEndDrag = useCallback(() => {
+      const from = dragFrom
+      setDragFrom(null)
+      const dx = dragDx
+      setDragDx(0)
+      if (from == null || Math.abs(dx) < 8) return
+      let target = from
+      let acc = 0
+      if (dx > 0) {
+        while (target < tabs.length - 1) {
+          const w = widthsRef.current[target + 1] ?? 80
+          if (dx < acc + w / 2) break
+          acc += w
+          target += 1
+        }
+      } else {
+        while (target > 0) {
+          const w = widthsRef.current[target - 1] ?? 80
+          if (-dx < acc + w / 2) break
+          acc += w
+          target -= 1
+        }
+      }
+      if (target !== from) moveTab(from, target)
+    }, [dragFrom, dragDx, tabs.length, moveTab])
+
+    const draggingKey = dragFrom != null ? tabs[dragFrom] : null
 
     return (
       <View style={styles.playlistTabs}>
@@ -487,33 +666,45 @@ export const PlaylistTabs = memo(
           showsHorizontalScrollIndicator={false}
           style={styles.playlistTabText}
           contentContainerStyle={styles.playlistTabContent}
+          scrollEnabled={dragFrom == null}
         >
           {tabs.map((key, index) => {
             const selected = tab === key
             return (
-              <TouchableOpacity
+              <DraggableTab
                 key={key}
-                style={[
-                  styles.playlistTabBtn,
-                  index > 0 && styles.tabGap,
-                  {
-                    backgroundColor: selected
-                      ? theme['c-primary-light-700-alpha-600']
-                      : surface.elevated,
-                  },
-                ]}
-                activeOpacity={0.72}
-                onPress={() => setTab(key)}
-                accessibilityState={{ selected }}
+                tabKey={key}
+                index={index}
+                width={widthsRef.current[index] ?? 0}
+                dragging={draggingKey === key}
+                onMeasure={handleMeasure}
+                onBeginDrag={handleBeginDrag}
+                onMoveDrag={handleMoveDrag}
+                onEndDrag={handleEndDrag}
               >
-                <Text
-                  size={12}
-                  style={selected ? styles.playlistTabLabelSelected : null}
-                  color={selected ? theme['c-primary'] : theme['c-font-label']}
+                <TouchableOpacity
+                  style={[
+                    styles.playlistTabBtn,
+                    index > 0 && styles.tabGap,
+                    {
+                      backgroundColor: selected
+                        ? theme['c-primary-light-700-alpha-600']
+                        : surface.elevated,
+                    },
+                  ]}
+                  activeOpacity={0.72}
+                  onPress={() => setTab(key)}
+                  accessibilityState={{ selected }}
                 >
-                  {`${tabLabel(key)} ${tabCount(key)}`}
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    size={12}
+                    style={selected ? styles.playlistTabLabelSelected : null}
+                    color={selected ? theme['c-primary'] : theme['c-font-label']}
+                  >
+                    {`${tabLabel(key)} ${tabCount(key)}`}
+                  </Text>
+                </TouchableOpacity>
+              </DraggableTab>
             )
           })}
         </ScrollView>
@@ -716,11 +907,8 @@ export const PlaylistRowItem = memo(
             </Text>
           </View>
         </TouchableOpacity>
-        {!isOnline && !isFixedList ? (
-          <View
-            style={styles.playlistDragHandle}
-            {...(draggable ? panResponder.panHandlers : { pointerEvents: 'none' })}
-          >
+        {!isFixedList && draggable ? (
+          <View style={styles.playlistDragHandle} {...panResponder.panHandlers}>
             <SvgIcon name="drag-handle" size={21} color={theme['c-font-label']} />
           </View>
         ) : null}
@@ -753,6 +941,7 @@ export const useMineListRows = (
   const wyAlbums = useSubscribedAlbumRows()
   const txAlbums = useTxSubscribedAlbumRows()
   const wyArtists = useFollowedArtistRows()
+  const storedPlaylistOrder = useSettingValue('my_page.playlistOrder')
 
   const refresh = useCallback(() => {
     if (manage.tab === 'albums') {
@@ -775,42 +964,46 @@ export const useMineListRows = (
   ])
 
   const rows = useMemo(() => {
+    const stored = storedPlaylistOrder?.[orderKey(manage.source, manage.tab)] ?? []
     if (manage.tab === 'created' || manage.tab === 'collected') {
-      return manage.rows.map((row) => ({ kind: 'playlist' as const, key: row.id, row }))
+      const mapped = manage.rows.map((row) => ({ kind: 'playlist' as const, key: row.id, row }))
+      return applyStoredOrder(mapped, stored, (r) => r.key)
     }
     if (manage.tab === 'albums') {
+      let mapped: Array<{ kind: 'album'; key: string; source: 'wy' | 'tx'; item: unknown }> = []
       if (manage.source === 'wy') {
         if (!wyAlbums.enabled) return []
-        return wyAlbums.albums.map((item: any) => ({
+        mapped = wyAlbums.albums.map((item: any) => ({
           kind: 'album' as const,
           key: 'alb_wy_' + String(item.id),
           source: 'wy' as const,
           item,
         }))
-      }
-      if (manage.source === 'tx') {
+      } else if (manage.source === 'tx') {
         if (!txAlbums.enabled) return []
-        return txAlbums.albums.map((item: any) => ({
+        mapped = txAlbums.albums.map((item: any) => ({
           kind: 'album' as const,
           key: 'alb_tx_' + String(item.id),
           source: 'tx' as const,
           item,
         }))
       }
-      return []
+      return applyStoredOrder(mapped, stored, (r) => r.key)
     }
     if (manage.tab === 'artists') {
-      return wyArtists.artists.map((artist: any) => ({
+      const mapped = wyArtists.artists.map((artist: any) => ({
         kind: 'artist' as const,
         key: 'art_wy_' + String(artist.id),
         artist,
       }))
+      return applyStoredOrder(mapped, stored, (r) => r.key)
     }
     return []
   }, [
     manage.tab,
     manage.rows,
     manage.source,
+    storedPlaylistOrder,
     wyAlbums.enabled,
     wyAlbums.albums,
     txAlbums.enabled,
@@ -820,6 +1013,113 @@ export const useMineListRows = (
 
   return { rows, refresh }
 }
+
+/**
+ * 给「收藏专辑 / 收藏歌手」这类不是歌单卡片、又没有拖拽能力的行套一层拖动外壳。
+ * 手势逻辑与 PlaylistRowItem 保持一致：长按 350ms 激活，位移超过阈值则取消。
+ */
+const DraggableRowFrame = memo(
+  ({
+    rowIndex,
+    dragSource,
+    translateY,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+    onDragCancel,
+    children,
+  }: {
+    rowIndex: number
+    dragSource?: boolean
+    translateY?: Animated.Value
+    onDragStart?: (index: number) => void
+    onDragMove?: (dy: number) => void
+    onDragEnd?: () => void
+    onDragCancel?: () => void
+    children: ReactNode
+  }) => {
+    const theme = useTheme()
+    const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const activatedRef = useRef(false)
+    const clearLongPressTimer = () => {
+      if (longPressTimer.current != null) {
+        clearTimeout(longPressTimer.current)
+        longPressTimer.current = null
+      }
+    }
+    useEffect(() => clearLongPressTimer, [])
+    const panResponder = useMemo(
+      () =>
+        PanResponder.create({
+          onStartShouldSetPanResponder: () => true,
+          onStartShouldSetPanResponderCapture: () => true,
+          onPanResponderTerminationRequest: () => !activatedRef.current,
+          onPanResponderGrant: () => {
+            activatedRef.current = false
+            clearLongPressTimer()
+            longPressTimer.current = setTimeout(() => {
+              longPressTimer.current = null
+              activatedRef.current = true
+              onDragStart?.(rowIndex)
+            }, LONG_PRESS_MS)
+          },
+          onPanResponderMove: (_e, gs) => {
+            if (!activatedRef.current) {
+              if (
+                Math.abs(gs.dy) > DRAG_CANCEL_THRESHOLD ||
+                Math.abs(gs.dx) > DRAG_CANCEL_THRESHOLD
+              ) {
+                clearLongPressTimer()
+              }
+              return
+            }
+            onDragMove?.(gs.dy)
+          },
+          onPanResponderRelease: () => {
+            clearLongPressTimer()
+            if (!activatedRef.current) return
+            activatedRef.current = false
+            onDragEnd?.()
+          },
+          onPanResponderTerminate: () => {
+            clearLongPressTimer()
+            if (!activatedRef.current) return
+            activatedRef.current = false
+            onDragCancel?.()
+          },
+        }),
+      [rowIndex, onDragStart, onDragMove, onDragEnd, onDragCancel]
+    )
+
+    return (
+      <Animated.View
+        style={[
+          {
+            zIndex: dragSource ? 99 : undefined,
+            backgroundColor: dragSource ? theme['c-popup-background'] : undefined,
+          },
+          translateY ? { transform: [{ translateY }] } : null,
+          dragSource
+            ? {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowRadius: 4,
+                shadowOpacity: 0.25,
+                elevation: 8,
+              }
+            : null,
+        ]}
+      >
+        <View style={styles.albumDragWrap}>
+          <View style={styles.albumDragContent}>{children}</View>
+          <View style={styles.playlistDragHandle} {...panResponder.panHandlers}>
+            <SvgIcon name="drag-handle" size={21} color={theme['c-font-label']} />
+          </View>
+        </View>
+      </Animated.View>
+    )
+  }
+)
 
 export const MineListRowItem = memo(
   ({
@@ -850,13 +1150,46 @@ export const MineListRowItem = memo(
     onDragCancel?: () => void
   }) => {
     if (row.kind === 'album') {
-      return row.source === 'wy' ? (
-        <SubscribedAlbumRow item={row.item} />
+      const content =
+        row.source === 'wy' ? (
+          <SubscribedAlbumRow item={row.item} />
+        ) : (
+          <TxSubscribedAlbumRow item={row.item} />
+        )
+      return rowIndex != null && rowIndex >= 0 && onDragStart ? (
+        <DraggableRowFrame
+          rowIndex={rowIndex}
+          dragSource={dragSource}
+          translateY={translateY}
+          onDragStart={onDragStart}
+          onDragMove={onDragMove}
+          onDragEnd={onDragEnd}
+          onDragCancel={onDragCancel}
+        >
+          {content}
+        </DraggableRowFrame>
       ) : (
-        <TxSubscribedAlbumRow item={row.item} />
+        content
       )
     }
-    if (row.kind === 'artist') return <FollowedArtistRow artist={row.artist} />
+    if (row.kind === 'artist') {
+      const content = <FollowedArtistRow artist={row.artist} />
+      return rowIndex != null && rowIndex >= 0 && onDragStart ? (
+        <DraggableRowFrame
+          rowIndex={rowIndex}
+          dragSource={dragSource}
+          translateY={translateY}
+          onDragStart={onDragStart}
+          onDragMove={onDragMove}
+          onDragEnd={onDragEnd}
+          onDragCancel={onDragCancel}
+        >
+          {content}
+        </DraggableRowFrame>
+      ) : (
+        content
+      )
+    }
     return (
       <PlaylistRowItem
         item={row.row}
@@ -924,6 +1257,10 @@ const styles = createStyle({
   tabGap: {
     marginLeft: 8,
   },
+  tabDragging: {
+    opacity: 0.72,
+    transform: [{ scale: 1.05 }],
+  },
   playlistActions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -953,6 +1290,13 @@ const styles = createStyle({
     paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  albumDragWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  albumDragContent: {
+    flex: 1,
   },
   playlistCover: {
     width: 70,

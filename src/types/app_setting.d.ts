@@ -138,6 +138,15 @@ declare global {
 
       'my_page.localUserName': string
       'my_page.localUserAvatar': string
+      /**
+       * 我的页面歌单/专辑/歌手列表的自定义顺序。
+       * key 形如 `${source}:${tab}`，value 为条目 id 数组（按用户拖动后的先后）。
+       */
+      'my_page.playlistOrder': Record<string, string[]>
+      /**
+       * 我的页面顶部 Tab 的自定义顺序。key 为平台 source，value 为 tab 数组。
+       */
+      'my_page.tabOrder': Record<string, string[]>
 
       'theme.id': string
 

@@ -13,6 +13,7 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import AppLogo from '@/components/common/AppLogo'
 import Dialog, { type DialogType } from '@/components/common/Dialog'
 import { Icon } from '@/components/common/Icon'
+import { ChangeLogBody } from './ChangeLog'
 import Modal, { type ModalType } from '@/components/common/Modal'
 import Switch from '@/components/common/Switch'
 import Text from '@/components/common/Text'
@@ -95,7 +96,7 @@ const REF_REPOS = [
   },
 ]
 
-type SubPage = 'contributors' | 'refs' | null
+type SubPage = 'contributors' | 'refs' | 'changelog' | null
 
 const useScale = () => {
   const { width } = useWindowSize()
@@ -327,7 +328,9 @@ export default memo(() => {
 
   const openSubPage = (page: Exclude<SubPage, null>) => {
     setSubPage(page)
-    setSettingDetailTitle(page === 'contributors' ? '贡献者' : '引用仓库')
+    setSettingDetailTitle(
+      page === 'contributors' ? '贡献者' : page === 'refs' ? '引用仓库' : '更新日志'
+    )
   }
 
   useEffect(() => {
@@ -417,6 +420,20 @@ export default memo(() => {
             更新
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={entryStyle}
+          onPress={() => {
+            openSubPage('changelog')
+          }}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="更新日志"
+        >
+          <Icon name="list-order" rawSize={s(14)} color={theme['c-primary']} />
+          <Text size={12} color={theme['c-primary-font']} style={labelStyle} numberOfLines={1}>
+            日志
+          </Text>
+        </TouchableOpacity>
         {showSponsor ? (
           <TouchableOpacity
             style={entryStyle}
@@ -446,7 +463,7 @@ export default memo(() => {
     <>
       {subPage === null ? <Hero version={version} /> : null}
 
-      {subPage === 'contributors' ? (
+      {subPage === 'changelog' ? <ChangeLogBody /> : subPage === 'contributors' ? (
         <>
           {CONTRIBUTORS.map((item, index) => (
             <Card

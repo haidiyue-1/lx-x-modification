@@ -7,6 +7,7 @@ import {
   XIAOAI_HELP_MODAL,
   XIAOAI_DEVICE_MODAL,
   ANDROID_VERSION_WARNING_MODAL,
+  CHANGE_LOG_MODAL,
   COLOR_PICKER_MODAL,
   ARTIST_SELECTOR_MODAL,
 } from './screenNames'
@@ -310,6 +311,41 @@ export const showAndroidVersionWarningModal = (): Promise<boolean> => {
     .catch((err) => {
       console.error(
         '[AndroidVersionWarning] Failed to show overlay:',
+        err instanceof Error ? err.message : err
+      )
+      return false
+    })
+}
+
+export const showChangeLogModal = (): Promise<boolean> => {
+  const theme = themeState.theme
+
+  return Navigation.showOverlay({
+    component: {
+      name: CHANGE_LOG_MODAL,
+      options: {
+        layout: {
+          componentBackgroundColor: 'transparent',
+        },
+        overlay: {
+          interceptTouchOutside: true,
+        },
+        statusBar: {
+          drawBehind: true,
+          visible: !settingState.setting['common.hideStatusBar'],
+          style: getStatusBarStyle(theme.isDark),
+          backgroundColor: 'transparent',
+        },
+        navigationBar: {
+          backgroundColor: 'transparent',
+        },
+      },
+    },
+  })
+    .then(() => true)
+    .catch((err) => {
+      console.error(
+        '[ChangeLog] Failed to show overlay:',
         err instanceof Error ? err.message : err
       )
       return false

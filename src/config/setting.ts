@@ -38,6 +38,8 @@ const DEEP_KEYS = [
   'playDetail.profiles',
   'playDetail.bgTune',
   'online.platformVisibility',
+  'my_page.playlistOrder',
+  'my_page.tabOrder',
 ]
 
 const mergeSetting = (

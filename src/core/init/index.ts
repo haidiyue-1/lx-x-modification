@@ -18,7 +18,8 @@ import { checkUpdate } from '@/core/version'
 import { loadCustomVersion } from '@/core/version'
 import { checkAnnouncement } from '@/core/announcement'
 import { isLowAndroidVersion, getAndroidVersionWarningShown } from '@/utils/androidVersion'
-import { showAndroidVersionWarningModal } from '@/navigation'
+import { shouldShowChangeLog } from '@/utils/changeLog'
+import { showAndroidVersionWarningModal, showChangeLogModal } from '@/navigation'
 import { bootLog } from '@/utils/bootLog'
 import { cheatTip } from '@/utils/tools'
 import * as networkLyric from '@/core/networkLyric'
@@ -63,6 +64,12 @@ const handlePushedHomeScreen = async () => {
       if (low && !(await getAndroidVersionWarningShown())) void showAndroidVersionWarningModal()
     })
   }, 2500)
+  setTimeout(() => {
+    // 版本号变了就弹一次更新日志。放在兼容性提醒之后，避免两个弹窗同时出现。
+    void shouldShowChangeLog().then((need) => {
+      if (need) void showChangeLogModal()
+    })
+  }, 3200)
   networkLyric.init()
 }
 

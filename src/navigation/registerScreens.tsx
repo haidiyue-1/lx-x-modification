@@ -23,6 +23,7 @@ import {
   XIAOAI_DEVICE_MODAL,
   DEBUG_PANEL_SCREEN,
   ANDROID_VERSION_WARNING_MODAL,
+  CHANGE_LOG_MODAL,
   THEME_EDITOR_SCREEN,
   COLOR_PICKER_MODAL,
   ARTIST_SELECTOR_MODAL,
@@ -40,6 +41,7 @@ import DownloadManager from '@/screens/DownloadManager'
 import ToolPage from '@/screens/ToolPage'
 import DebugPanel from '@/screens/DebugPanel'
 import AndroidVersionWarningModal from './components/AndroidVersionWarningModal'
+import ChangeLogModal from './components/ChangeLogModal'
 import { OverlayHostProvider } from '@/components/common/OverlayHost'
 import ErrorBoundary from '@/components/common/ErrorBoundary'
 import ThemeEditor from '@/screens/ThemeEditor'
@@ -91,6 +93,7 @@ export default () => {
   Navigation.registerComponent(ANDROID_VERSION_WARNING_MODAL, () =>
     WrappedComponent(AndroidVersionWarningModal)
   )
+  Navigation.registerComponent(CHANGE_LOG_MODAL, () => WrappedComponent(ChangeLogModal))
   Navigation.registerComponent(THEME_EDITOR_SCREEN, () => WrappedComponent(ThemeEditor))
   Navigation.registerComponent(COLOR_PICKER_MODAL, () => WrappedComponent(ColorPickerModal))
   Navigation.registerComponent(ARTIST_SELECTOR_MODAL, () => WrappedComponent(ArtistSelectorOverlay))

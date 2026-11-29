@@ -78,6 +78,7 @@ import {
   type OnlinePlaylistInfo,
 } from './platformUserData'
 import { useBottomPlayerSafePadding } from '@/hooks/useBottomPlayerSafePadding'
+import { moveItem, saveOrder } from './mineOrder'
 import PageTopBar from './PageTopBar'
 
 import { MINE } from '@/theme/sectionMetrics'
@@ -536,16 +537,29 @@ export default memo(
       setDragKey(null)
       resetDragAnims()
       if (from == null || to == null || from === to) return
-      const moved = listDataRef.current[from]
-      const target = listDataRef.current[to]
-      if (moved?.kind !== 'playlist' || target?.kind !== 'playlist') return
-      const fromUser = moved.row.userIndex
-      const toUser = target.row.userIndex
-      const position = fromUser < toUser ? toUser - 1 : toUser
-      void updateUserListPosition(position, [moved.row.id]).then(() => {
-        refreshCurrentTab()
-      })
-    }, [resetDragAnims, refreshCurrentTab])
+      const rows = listDataRef.current
+      const tab = manage.tab
+      if (tab !== 'created' && tab !== 'collected' && tab !== 'albums' && tab !== 'artists') return
+      if (source === 'local' && (tab === 'created' || tab === 'collected')) {
+        // 本地歌单的顺序仍然写进本地列表库，这样侧边栏/我的列表页也跟着变
+        const moved = rows[from]
+        const target = rows[to]
+        if (moved?.kind === 'playlist' && target?.kind === 'playlist') {
+          const fromUser = moved.row.userIndex
+          const toUser = target.row.userIndex
+          const position = fromUser < toUser ? toUser - 1 : toUser
+          void updateUserListPosition(position, [moved.row.id]).then(() => {
+            refreshCurrentTab()
+          })
+        }
+        return
+      }
+      // 平台歌单（QQ / 网易云 / 酷狗）以及收藏专辑、收藏歌手都没有本地 userList 位置，
+      // 改为把整份新顺序按 id 存进设置，渲染时再按存储顺序重排。
+      const orderedIds = moveItem(rows, from, to).map((row) => row.key)
+      saveOrder(source, tab, orderedIds)
+      refreshCurrentTab()
+    }, [resetDragAnims, refreshCurrentTab, manage.tab, source])
 
     const handleDragCancel = useCallback(() => {
       dragFromRef.current = null
@@ -557,6 +571,7 @@ export default memo(
 
     const renderPlaylistRow = useCallback<ListRenderItem<MineListRow>>(
       ({ item, index }) => {
+        const canDrag = listColumns === 1 && listData.length > 1
         const content = (
           <MineListRowItem
             row={item}
@@ -564,16 +579,10 @@ export default memo(
             onOpenOnlinePlaylist={manage.onOpenOnlinePlaylist}
             platformTitle={manage.platformTitle}
             onShowMenu={manage.handleShowMenu}
-            rowIndex={listColumns === 1 && item.kind === 'playlist' ? index : undefined}
+            rowIndex={canDrag ? index : undefined}
             dragSource={dragKey === item.key}
             translateY={animOf(item.key)}
-            onDragStart={
-              listColumns === 1 &&
-              item.kind === 'playlist' &&
-              (manage.tab === 'created' || manage.tab === 'collected')
-                ? handleDragStart
-                : undefined
-            }
+            onDragStart={canDrag ? handleDragStart : undefined}
             onDragMove={handleDragMove}
             onDragEnd={handleDragEnd}
             onDragCancel={handleDragCancel}
@@ -584,6 +593,7 @@ export default memo(
       },
       [
         listColumns,
+        listData.length,
         onOpenPlaylist,
         manage.onOpenOnlinePlaylist,
         manage.platformTitle,

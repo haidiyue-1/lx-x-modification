@@ -397,3 +397,66 @@ bool get isSystemDefaultCollect => isDefault == 1 || title.trim() == '默认收�
 - 因此 v6 给酷狗加的翻页循环在这个账号上不会触发第二轮；它仍然是有价值的防御（攒到 600 个歌单以上时生效），但不是当时「看起来不全」的原因
 
 真正的差异是**分类**而非**数量**：多出的「默认收藏」占了一个自建歌单位置，而「我喜欢」被顶部「我的收藏」卡片吸收（按设计如此）。
+
+---
+
+## 十、v8 增补：歌单拖动排序 + 内置更新日志（版本号 26.11.29）
+
+### 10.1 版本号
+
+此前 v4–v7 都沿用 `26.11.28` 这个版本号，导致升级时系统层面看起来「还是同一个版本」。v8 起改为 `versionName = 26.11.29`、`versionCode = 261129`，改动位置是 `package.json`（`android/app/build.gradle` 的 `verCode`/`verName` 从 `package.json` 读取），并由 `scripts/generate-build-info.js` 写进 `src/config/buildInfo.ts`。
+
+### 10.2 歌单拖动排序不生效的根因
+
+旧实现有两道锁：
+
+1. **拖拽手柄只给本地歌单**。`PlaylistManage.tsx` 的 `PlaylistRowItem` 里手柄渲染条件是 `!isOnline && !isFixedList`，而 QQ / 网易云 / 酷狗的歌单 `isOnline === true`，于是平台歌单连手柄都没有。
+2. **落库用的是 userIndex**。`MyPage.tsx` 的 `handleDragEnd` 取 `moved.row.userIndex` / `target.row.userIndex`，再调 `updateUserListPosition`。但 `PlaylistManage.tsx` 构造行数据时平台歌单的 `userIndex` 恒为 `-1`（只有本地歌单才 `userLists.findIndex(...)`），于是拖完算出的位置仍是 `-1`，等于白拖。
+
+也就是说：本地歌单能拖能存，平台歌单既没手柄、拖了也不存。
+
+### 10.3 改法：按 id 存顺序，渲染时再重排
+
+新增 `src/screens/Home/Vertical/mineOrder.ts`，把顺序当成设置项存起来：
+
+- `orderKey(source, tab)` → `"<平台>:<分类>"`，例如 `kg:collected`
+- `applyStoredOrder(items, storedIds, getId)`：按存下来的 id 顺序重排；不在存储里的追加到末尾；已经消失的 id 直接丢弃（歌单被删/取消收藏后不会留下空洞）
+- `saveOrder` / `saveTabOrder`：值没变化就不写，避免多余的状态更新
+- `moveItem(items, from, to)`：真正搬动元素
+
+设置键 `my_page.playlistOrder`（`Record<"平台:分类", string[]>`）与 `my_page.tabOrder`（`Record<平台, string[]>`），三处必须同时改，否则存不进去：
+
+- `src/config/defaultSetting.ts`：默认值 `{}`
+- `src/types/app_setting.d.ts`：类型声明
+- `src/config/setting.ts` 的 `DEEP_KEYS`：`mergeSetting` 只对 `DEEP_KEYS` 里的非原始值放行，漏了这条数组会被直接丢弃
+
+`PlaylistManage.tsx` 里 `rows` 构造完之后套一层 `applyStoredOrder`，`tabs` 同理；`MyPage.tsx` 的 `handleDragEnd` 重写为：本地歌单仍走原来的 `updateUserListPosition`（因为本地顺序还要同步给侧边栏），其它情况（平台歌单 / 收藏专辑 / 收藏歌手）走 `moveItem + saveOrder`。
+
+### 10.4 收藏专辑 / 收藏歌手
+
+这两类行是 `SubscribedAlbumRow` / `TxSubscribedAlbumRow` / `FollowedArtistRow`，本身没有拖拽实现。新增 `DraggableRowFrame` 外壳（PanResponder 长按 350ms 激活、位移超 6px 取消），在 `MineListRowItem` 的 album / artist 分支外面包一层，行右侧补一个拖拽手柄。
+
+### 10.5 顶部 Tab 拖动
+
+`PlaylistTabs` 原来只是一排 `TouchableOpacity`。新增 `DraggableTab`：长按 300ms 激活，`onLayout` 量出每个 tab 的宽度，拖动时用累计宽度判断落点 index，松手调 `moveTab(from, to)` 写进 `my_page.tabOrder`；拖动期间 `scrollEnabled = false` 避免滑动冲突。
+
+### 10.6 内置更新日志
+
+原来的更新说明是远程拉 `publish/announcement.json`，仓库不可达或者断网时根本不弹，用户升级上来不知道改了什么。改为把日志打进包内：
+
+- `src/screens/Home/Views/Setting/settings/ChangeLog.tsx`：静态数据 `CHANGE_LOG`，六段完整历史（26.11.29 v8 / 26.11.28 v7 / v6 / v5 / v4 / 原版起点），导出 `ChangeLogBody`（设置二级页用）与 `ChangeLogContent`（弹窗用，自带滚动）
+- `src/utils/changeLog.ts`：AsyncStorage 记 `change_log_shown_version`，只有「记的版本 ≠ 当前 buildInfo.version」才弹
+- `src/navigation/components/ChangeLogModal.tsx`：仿 `AndroidVersionWarningModal` 的最简弹窗外壳，标题「更新日志 <版本>」，单按钮「我知道了」
+- `src/core/init/index.ts`：启动 3200ms 后检查（错开 2500ms 的低版本警告弹窗，避免撞车）
+- 设置 → 关于：入口区新增「日志」按钮，二级页展示完整历史
+
+### 10.7 验证
+
+`npx tsc --noEmit`：本次改动文件零新增错误（残留的都是 pristine 原版就有的 `defaultSetting.ts` TS2739 与几处 `globalThis.lx` TS2339）。
+
+MuMu 模拟器（Android 15 / x86_64）实测：
+- 首次启动弹出「更新日志 26.11.29 (v8)」，滚动可看到六段历史，点「我知道了」关闭后不再重复弹
+- 切到收藏歌单 tab，6 条平台歌单每行右侧都有拖拽手柄（v7 时没有）
+- bundle 内六段版本标题与副标题各命中 1 次
+
+**已知局限**：`adb input draganddrop` 这类合成手势与「长按 350ms 再移动」的 PanResponder 激活逻辑不兼容，自动化脚本上拖动排序未复现出顺序变化；需要真机手指长按拖动确认。这也是本次唯一没能自动化验证的部分。
