@@ -331,3 +331,69 @@ src/screens/PlayDetail/components/SettingPopup/settings/SettingBgBlur.tsx
 - APK 校验：`apksigner verify` 通过（证书同上）；`aapt2 dump badging` 包名 / 版本 / 架构正确
 - bundle 符号命中：`MusicFreeBackground`、`BackgroundImage`、`BlurBackdropView`、`getFavPlaylists`、`play_detail_setting_bg_opacity`、`play_detail_setting_bg_blur` 均在包内
 - **局限（必须说明）**：三平台歌单这部分**没有条件做真机联网验证** —— 手上没有登录态的 QQ / 酷狗 Cookie，无法真连服务器数歌单条数。代码路径与 PC 端参考实现（`lx-m_lx-Miao-moe-music-desktop` 的 `cookiePlaylistApi.ts`）逐段比对过，但真实账号下的表现需要你装上实测：QQ 看收藏歌单有没有出现、酷狗看总数是否和酷狗 App 里一致。
+
+---
+
+## 九、v7 增补：隐藏酷狗「默认收藏」
+
+### 9.1 问题
+
+酷狗账号的歌单列表里会多出一条「默认收藏」，点进去永远是 0 首歌曲。它是酷狗账号自带的系统歌单（`is_def = 1`），不是用户创建的，但因为 `type = 0`、`list_create_userid` 等于自己的 userid，被 `isCollected = list_create_userid !== myUserId || type === 1` 判成了「自建歌单」。
+
+`is_def` 的三个取值：`2` = 「我喜欢」（顶部卡片已经单独展示），`1` = 系统「默认收藏」（应隐藏），其余为用户歌单。
+
+### 9.2 参考实现
+
+`bamboostrip/shiyin-music` 的 `lib/models/playlist.dart`：
+
+```dart
+bool get isLikedPlaylist => isDefault == 2 || title.trim() == '我喜欢';
+bool get isSystemDefaultCollect => isDefault == 1 || title.trim() == '默认收藏';
+```
+
+它的 `createdPlaylists` / `collectedPlaylists` 都不包含系统「默认收藏」。
+
+### 9.3 改法
+
+`src/store/user/state.ts` 的 `KgPlaylistInfo` 增加两个字段：
+
+```ts
+  isCollected?: boolean
+  /** KuGou `is_def` raw value: 2 = 我喜欢, 1 = 系统「默认收藏」 */
+  isDef?: number
+  /** KuGou 系统「默认收藏」歌单（is_def=1），非用户自建，列表中不展示 */
+  isSystemDefaultCollect?: boolean
+```
+
+`src/utils/musicSdk/kg/utils/api.ts` 的 `getUserPlaylists` 在 `allList` 的 map 里写入标记，两个过滤各加一个条件：
+
+```ts
+    const isSystemDefaultCollect = item.is_def === 1
+    ...
+    const createdList = allList.filter((p: any) => !p.isCollected && !p.isSystemDefaultCollect)
+    const collectedList = allList.filter((p: any) => p.isCollected && !p.isSystemDefaultCollect)
+```
+
+`MyPage.tsx` 的歌单计数与 `platformUserData.ts` 的 kg 分支无需改动，过滤后自然生效。
+
+### 9.4 验证
+
+用 MuMu 模拟器（Android 15 / x86_64）+ 真实酷狗账号登录实测：
+
+| | v6 | v7 |
+| --- | --- | --- |
+| 歌单总数 | 13 | **12** |
+| 自建歌单 | 7 | **6** |
+| 收藏歌单 | 6 | 6 |
+
+自建列表第一项从「默认收藏 0 首」变为「中文 278 首」。
+
+### 9.5 关于「歌单不全」的调查结论
+
+用真实 Cookie 直连 `/v7/get_all_list` 抓原始返回，确认：
+
+- 该账号共 14 个歌单（`list_count = 14`），`pagesize = 30` **一页就全返回**，`page = 2` 为空
+- `type = 0` 返回 8 条（自建）、`type = 1` 返回 6 条（收藏）、`type = 2` 返回 14 条（全部）——一条没漏
+- 因此 v6 给酷狗加的翻页循环在这个账号上不会触发第二轮；它仍然是有价值的防御（攒到 600 个歌单以上时生效），但不是当时「看起来不全」的原因
+
+真正的差异是**分类**而非**数量**：多出的「默认收藏」占了一个自建歌单位置，而「我喜欢」被顶部「我的收藏」卡片吸收（按设计如此）。
