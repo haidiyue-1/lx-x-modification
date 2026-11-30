@@ -119,6 +119,7 @@ export const RELEASE_BRANCH = 'master'
 
 export const NAV_MENUS = [
   { id: 'nav_search', icon: 'search-2' },
+  { id: 'nav_tools', icon: 'svg:web-visualizer' },
   { id: 'nav_love', icon: 'love' },
   { id: 'nav_my_playlist', icon: 'svg:online-playlist' },
   { id: 'nav_kg_playlist', icon: 'album' },
@@ -139,6 +140,7 @@ export const NAV_MENUS = [
 export type NAV_ID_Type = (typeof NAV_MENUS)[number]['id']
 export const SIDEBAR_NAV_IDS = [
   'nav_search',
+  'nav_tools',
   'nav_love',
   'nav_my_playlist',
   'nav_xiaoai',

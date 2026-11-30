@@ -39,6 +39,7 @@ const useNavTitle = (id: CommonState['navActiveId']) => {
   if (id === 'nav_love') return '首页'
   if (id === 'nav_top') return '榜单'
   if (id === 'nav_plaza_songlist') return '歌单'
+  if (id === 'nav_tools') return t('nav_group_tools')
   return t(id)
 }
 
@@ -214,7 +215,8 @@ export const isOwnHeaderPage = (navActiveId: string) => {
     navActiveId === 'nav_plugin_manage' ||
     navActiveId === 'nav_theme' ||
     navActiveId === 'nav_download' ||
-    navActiveId === 'nav_local_music'
+    navActiveId === 'nav_local_music' ||
+    navActiveId === 'nav_tools'
   )
 }
 export default ({

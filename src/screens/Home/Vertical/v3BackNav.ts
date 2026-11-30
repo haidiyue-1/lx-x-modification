@@ -11,6 +11,9 @@ export const ENTITY_NAV_IDS: ReadonlyArray<NAV_ID_Type> = [
   'nav_my_playlist',
   'nav_onedrive',
   'nav_webdav',
+  // Tools and settings are now real pages in the unified bottom-bar pager.
+  'nav_tools',
+  'nav_setting',
 ]
 
 export const isEntityNav = (id: string) => ENTITY_NAV_IDS.includes(id as NAV_ID_Type)
@@ -76,12 +79,13 @@ export const backToEntityNav = () => {
 
 export const isToolNav = () => !isEntityNav(commonState.navActiveId)
 
+// Only sub-tool overlay pages stay here. nav_setting is now a real page in the
+// unified bottom-bar pager, so it must not be treated as an overlay tool route.
 export const TOOL_NAV_IDS: ReadonlyArray<string> = [
   'nav_xiaoai',
   'nav_download',
   'nav_plugin_manage',
   'nav_theme',
-  'nav_setting',
 ]
 
 export const shouldShowTopBarBack = () => TOOL_NAV_IDS.includes(commonState.navActiveId)

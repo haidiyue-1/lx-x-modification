@@ -18,7 +18,7 @@ import { useNavActiveId } from '@/store/common/hook'
 import { useIsPlay, usePlayerMusicInfo } from '@/store/player/hook'
 import { useI18n } from '@/lang'
 import { setNavActiveId } from '@/core/common'
-import { closeToolPage, openToolPage, useToolPage } from '@/core/toolOverlay'
+import { closeToolPage, useToolPage } from '@/core/toolOverlay'
 import { BOTTOM_NAV_HEIGHT } from '@/context/BottomNavHeightContext'
 import commonState from '@/store/common/state'
 import { navigations } from '@/navigation'
@@ -126,20 +126,23 @@ export default memo(() => {
   const navId = useNavActiveId()
   const toolPage = useToolPage()
 
-  const activeTab: TabKey =
-    toolPage === 'setting'
-      ? 'setting'
-      : toolPage != null
-        ? 'tools'
-        : MINE_NAVS.includes(navId)
-          ? 'mine'
-          : 'home'
+  const activeTab: TabKey = navId === 'nav_setting'
+    ? 'setting'
+    : navId === 'nav_tools' ||
+        (toolPage != null && toolPage !== 'setting')
+      ? 'tools'
+      : MINE_NAVS.includes(navId)
+        ? 'mine'
+        : 'home'
 
-  const goPager = useCallback((target: 'nav_love' | 'nav_my_playlist') => {
-    closeToolPage()
-    const handled = (global as any).__homeNavIntent?.(target) === true
-    if (!handled) setNavActiveId(target as any)
-  }, [])
+  const goPager = useCallback(
+    (target: 'nav_love' | 'nav_my_playlist' | 'nav_tools' | 'nav_setting') => {
+      closeToolPage()
+      const handled = (global as any).__homeNavIntent?.(target) === true
+      if (!handled) setNavActiveId(target as any)
+    },
+    []
+  )
 
   const accent = theme['c-primary-font']
 
@@ -160,13 +163,13 @@ export default memo(() => {
       key: 'tools',
       icon: 'svg:web-visualizer',
       label: t('nav_group_tools'),
-      onPress: () => openToolPage('tools'),
+      onPress: () => goPager('nav_tools'),
     },
     {
       key: 'setting',
       icon: 'setting',
       label: t('nav_setting'),
-      onPress: () => openToolPage('setting'),
+      onPress: () => goPager('nav_setting'),
     },
   ]
 

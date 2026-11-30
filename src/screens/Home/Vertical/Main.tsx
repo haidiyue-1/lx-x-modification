@@ -15,6 +15,7 @@ import SearchPage from './SearchPage'
 import SlideInFromRight from '@/components/common/SlideInFromRight'
 import HomePage from './HomePage'
 import LeaderboardPage from './LeaderboardPage'
+import ToolsHome from './ToolsHome'
 
 import Setting from '../Views/Setting'
 import commonState, { type InitState as CommonState } from '@/store/common/state'
@@ -341,9 +342,31 @@ const Main = () => {
   }, 'Main')
 
   const visibleNavs = useMemo(() => {
+    // The bottom bar is now one unified horizontal pager:
+    // 首页 → 榜单 → 我的 → 工具 → 本地音乐 → 云盘 → 设置.
+    // Tools/setting used to be overlays with their own gesture system, which is
+    // why swiping could never cross between the tab groups. They are real pager
+    // pages now; only the sub-tool pages (xiaoai/download/plugin/theme) stay
+    // as overlays launched from the tools page.
+    const unifiedOrder: NAV_ID_Type[] = [
+      'nav_love',
+      'nav_top',
+      'nav_plaza_songlist',
+      'nav_my_playlist',
+      'nav_tools',
+      'nav_local_music',
+      'nav_onedrive',
+      'nav_setting',
+    ]
+    const overlayOnlyTools: ReadonlyArray<string> = [
+      'nav_xiaoai',
+      'nav_plugin_manage',
+      'nav_theme',
+      'nav_download',
+    ]
     const menus = SIDEBAR_NAV_IDS.filter((id) => {
       if (id === 'nav_plaza_songlist' && !splitLeaderboard) return false
-      if (TOOL_NAV_IDS.includes(id)) return false
+      if (overlayOnlyTools.includes(id)) return false
       // Search now opens as a full-screen overlay instead of a pager page.
       if (id === 'nav_search') return false
       return true
@@ -351,7 +374,8 @@ const Main = () => {
       .map((id) => NAV_MENUS.find((menu) => menu.id === id))
       .filter((menu): menu is (typeof NAV_MENUS)[number] => menu !== undefined)
       .filter((menu) => isMenuVisible(menu.id, navStatus))
-    return orderNavMenus(menus)
+    menus.sort((a, b) => unifiedOrder.indexOf(a.id) - unifiedOrder.indexOf(b.id))
+    return menus
   }, [navStatus, splitLeaderboard])
 
   const { viewMap, indexMap } = useMemo(() => {
@@ -801,6 +825,10 @@ const Main = () => {
       nav_my_playlist: <OnlinePlaylist />,
       nav_onedrive: <OnlineDrive />,
       nav_local_music: <LocalMusicPage />,
+      // Tools and settings are now real pager pages so the bottom-bar tabs and
+      // horizontal swipes share one gesture system and can reach each other.
+      nav_tools: <ToolsHome />,
+      nav_setting: <Setting />,
     }
     return map
   }, [splitLeaderboard])

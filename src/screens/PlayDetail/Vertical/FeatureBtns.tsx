@@ -243,5 +243,7 @@ const styles = createStyle({
     height: BTN_SIZE,
     justifyContent: 'center',
     alignItems: 'center',
+    borderRadius: BTN_SIZE / 2,
+    backgroundColor: 'rgba(128,128,128,0.14)',
   },
 })

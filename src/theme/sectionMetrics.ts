@@ -18,9 +18,9 @@ export const CARD = {
 } as const
 
 export const RADIUS = {
-  playlistCard: 10,
-  boardCard: 14,
-  rowWideCard: 16,
+  playlistCard: 14,
+  boardCard: 16,
+  rowWideCard: 18,
   skeleton: 10,
 } as const
 
