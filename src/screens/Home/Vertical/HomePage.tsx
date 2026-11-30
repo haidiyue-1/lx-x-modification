@@ -20,12 +20,12 @@ import Image from '@/components/common/Image'
 import AppLogo from '@/components/common/AppLogo'
 import { Icon } from '@/components/common/Icon'
 import { useSettingValue } from '@/store/setting/hook'
+import { useStatusbarHeight } from '@/store/common/hook'
 import { useWySubscribedPlaylists, useWyUid } from '@/store/user/hook'
 import { startWyHeartbeat } from '@/screens/Home/Views/MyPlaylist/heartbeat'
 import StatusBar from '@/components/common/StatusBar'
 import HorizontalRow, { type HorizontalRowType } from '@/components/section/HorizontalRow'
 import SectionHeader from '@/components/section/SectionHeader'
-import PageTopBar from './PageTopBar'
 import { renderProbe } from '@/utils/drawerPerfProbe'
 
 import GridCard from './PlaylistGridCard'
@@ -33,7 +33,7 @@ import { CARD, FONT, PAGE, RADIUS } from '@/theme/sectionMetrics'
 import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 import { useSurface, useTheme } from '@/store/theme/hook'
 import { setTempList, setActiveList } from '@/core/list'
-import { setNavActiveId, updateSetting } from '@/core/common'
+import { updateSetting } from '@/core/common'
 import { recommendStreamListId, startRecommendStream } from '@/core/recommendStream'
 import { getActiveNavId, registerListLocator } from '@/core/listLocator'
 import { clearPlayedList } from '@/core/player/playedList'
@@ -266,6 +266,7 @@ type Props = {
   onOpenAlbum?: (album: AlbumCard) => void
   onOpenArtist?: (artist: ArtistCard) => void
   onOpenMv?: (mv: MvCard) => void
+  onOpenSearch?: () => void
 }
 
 type Section =
@@ -282,14 +283,20 @@ type Section =
   | { key: 'skeleton'; kind: 'feature' | 'song' | 'square' }
   | { key: 'blockError'; block: FeedBlock }
 
-const HomePage = ({ onOpenBoards, onOpenAlbum, onOpenArtist, onOpenMv }: Props) => {
+const HomePage = ({
+  onOpenBoards,
+  onOpenAlbum,
+  onOpenArtist,
+  onOpenMv,
+  onOpenSearch,
+}: Props) => {
   renderProbe('home-list')
   const theme = useTheme()
   const surface = useSurface()
   const t = useI18n()
+  const statusBarHeight = useStatusbarHeight()
 
   const storedSource = useSettingValue('common.homeFeedSource') as FeedSource
-  const homeChipPosition = useSettingValue('common.homeChipPosition')
   /*
     First frame comes from the in-memory snapshot. This page is remounted whenever the
     home surface is rebuilt (landscape mode switches pages), and starting from an empty
@@ -1548,16 +1555,16 @@ const HomePage = ({ onOpenBoards, onOpenAlbum, onOpenArtist, onOpenMv }: Props) 
     <>
       <StatusBar />
       <View style={S.container}>
-        <PageTopBar title={t('bottom_nav_home')} />
-        {/* Home search entry: tap to jump to the existing search page (nav_search). */}
+        {/* Search entry now owns the top row: the "首页" title bar is gone. */}
         <TouchableOpacity
           activeOpacity={0.7}
-          onPress={() => setNavActiveId('nav_search')}
+          onPress={() => onOpenSearch?.()}
           accessibilityRole="button"
           accessibilityLabel={t('bottom_nav_search')}
           style={[
             S.searchEntry,
             {
+              marginTop: statusBarHeight + 6,
               backgroundColor: surface.surface,
               borderColor: surface.border,
               borderWidth: StyleSheet.hairlineWidth,
@@ -1569,44 +1576,42 @@ const HomePage = ({ onOpenBoards, onOpenAlbum, onOpenArtist, onOpenMv }: Props) 
             {t('home_search_placeholder')}
           </Text>
         </TouchableOpacity>
-        {homeChipPosition === 'top' ? (
-          <View style={S.chipsWrap}>
-            <View
-              style={[
-                S.chipsPill,
-                {
-                  backgroundColor: surface.surface,
-                  borderColor: surface.border,
-                  borderWidth: StyleSheet.hairlineWidth,
-                },
-              ]}
-            >
-              {sources.map(({ id, label }) => {
-                const selected = id === source
-                return (
-                  <TouchableOpacity
-                    key={id}
-                    activeOpacity={0.8}
-                    onPress={() => setSource(id)}
-                    onLongPress={() => handleLongPressChip(id, label)}
-                    delayLongPress={400}
-                    style={[
-                      S.chip,
-                      { backgroundColor: selected ? surface.elevated : 'transparent' },
-                    ]}
+        <View style={S.chipsWrap}>
+          <View
+            style={[
+              S.chipsPill,
+              {
+                backgroundColor: surface.surface,
+                borderColor: surface.border,
+                borderWidth: StyleSheet.hairlineWidth,
+              },
+            ]}
+          >
+            {sources.map(({ id, label }) => {
+              const selected = id === source
+              return (
+                <TouchableOpacity
+                  key={id}
+                  activeOpacity={0.8}
+                  onPress={() => setSource(id)}
+                  onLongPress={() => handleLongPressChip(id, label)}
+                  delayLongPress={400}
+                  style={[
+                    S.chip,
+                    { backgroundColor: selected ? surface.elevated : 'transparent' },
+                  ]}
+                >
+                  <Text
+                    size={FONT.cardTitle + 1}
+                    color={selected ? theme['c-font'] : theme['c-font-label']}
                   >
-                    <Text
-                      size={FONT.cardTitle + 1}
-                      color={selected ? theme['c-font'] : theme['c-font-label']}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              )
+            })}
           </View>
-        ) : null}
+        </View>
 
         {loadFailed && !hasContent(feed) ? (
           <TouchableOpacity
@@ -1657,47 +1662,6 @@ const HomePage = ({ onOpenBoards, onOpenAlbum, onOpenArtist, onOpenMv }: Props) 
             />
           }
         />
-        {/* Platform chips can be pinned below the feed via common.homeChipPosition.
-            Kept outside the FlatList so it stays a fixed block; safeBottom on the
-            list's contentContainerStyle still reserves the player area. */}
-        {homeChipPosition === 'bottom' ? (
-          <View style={S.chipsWrap}>
-            <View
-              style={[
-                S.chipsPill,
-                {
-                  backgroundColor: surface.surface,
-                  borderColor: surface.border,
-                  borderWidth: StyleSheet.hairlineWidth,
-                },
-              ]}
-            >
-              {sources.map(({ id, label }) => {
-                const selected = id === source
-                return (
-                  <TouchableOpacity
-                    key={id}
-                    activeOpacity={0.8}
-                    onPress={() => setSource(id)}
-                    onLongPress={() => handleLongPressChip(id, label)}
-                    delayLongPress={400}
-                    style={[
-                      S.chip,
-                      { backgroundColor: selected ? surface.elevated : 'transparent' },
-                    ]}
-                  >
-                    <Text
-                      size={FONT.cardTitle + 1}
-                      color={selected ? theme['c-font'] : theme['c-font-label']}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-          </View>
-        ) : null}
       </View>
       {openPlaylist ? (
         <SlideInFromRight onClosed={() => setOpenPlaylist(null)}>

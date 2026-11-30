@@ -249,7 +249,7 @@ const SEARCH_DEBOUNCE_MS = 300
 
 let hotCache: string[] = []
 
-const SearchPage = memo(() => {
+const SearchPage = memo(({ onBack }: { onBack?: () => void }) => {
   const theme = useTheme()
   const surface = useSurface()
   const customFontFamily = theme['font-family'] ? CUSTOM_FONT_FAMILY : undefined
@@ -278,7 +278,6 @@ const SearchPage = memo(() => {
   const onlineVisibility = useSettingValue('online.platformVisibility')
   const isShowHotSearch = useSettingValue('search.isShowHotSearch')
   const isShowHistorySearch = useSettingValue('search.isShowHistorySearch')
-  const searchBoxPosition = useSettingValue('common.searchBoxPosition')
   const availableSources = useMemo(() => {
     const runtime = runtimeSources().filter((id) => isOnlinePlatformVisible(id, 'search'))
     return (id: PlatformId) => runtime.includes(id)
@@ -467,13 +466,7 @@ const SearchPage = memo(() => {
     S.boardBoxInset * 2 -
     S.boardBoxPadding * 2
 
-  /*
-    Search box is decoupled from the type/platform chip row: it only shares visual space
-    with it in the header. Moving the box alone is safe, so `common.searchBoxPosition`
-    relocates just this block. When the box is pinned to the bottom it lives below the
-    hot/history discovery content; while results are showing (no discovery area) it stays
-    in the header so the input remains reachable for editing/clearing.
-  */
+  // The search box is always pinned to the top of the page.
   const renderSearchBox = () => (
     <View
       style={[
@@ -522,24 +515,10 @@ const SearchPage = memo(() => {
     <>
       <StatusBar />
       <View style={styles.container}>
-        <PageTopBar
-          title={t('bottom_nav_search')}
-          right={
-            <TouchableOpacity
-              style={styles.recognitionBtn}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              onPress={() => void startMusicRecognition()}
-            >
-              <SvgIcon name="music-recognition" size={22} color={theme['c-font']} />
-            </TouchableOpacity>
-          }
-        />
-        {(searchBoxPosition === 'top' || !showDiscovery) ? (
-          <View style={styles.header}>
-            {renderSearchBox()}
-          </View>
-        ) : null}
+        <PageTopBar title={t('bottom_nav_search')} onBack={onBack} />
+        <View style={styles.header}>
+          {renderSearchBox()}
+        </View>
         <View style={styles.header}>
           <View style={styles.typeRow}>
             <View>
@@ -717,12 +696,6 @@ const SearchPage = memo(() => {
                 </View>
               </>
             ) : null}
-            {/* Bottom-placed search box: below hot/history discovery content. */}
-            {searchBoxPosition === 'bottom' ? (
-              <View style={styles.discoverySearchBox}>
-                {renderSearchBox()}
-              </View>
-            ) : null}
           </ScrollView>
         ) : (
           <View style={styles.content}>
@@ -733,6 +706,26 @@ const SearchPage = memo(() => {
             />
           </View>
         )}
+      </View>
+
+      {/* Music recognition moved from the top-right into a floating button at bottom center. */}
+      <View style={[styles.recognitionDock, { bottom: safeBottom + 16 }]} pointerEvents="box-none">
+        <TouchableOpacity
+          style={[
+            styles.recognitionFab,
+            {
+              backgroundColor: surface.surface,
+              borderColor: surface.border,
+              borderWidth: StyleSheet.hairlineWidth,
+            },
+          ]}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="听歌识曲"
+          onPress={() => void startMusicRecognition()}
+        >
+          <SvgIcon name="music-recognition" size={22} color={theme['c-font']} />
+        </TouchableOpacity>
       </View>
 
       {selectedList ? (
@@ -767,8 +760,23 @@ const styles = createStyle({
   header: {
     paddingHorizontal: S.pagePaddingH,
   },
-  recognitionBtn: {
-    padding: 6,
+  recognitionDock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  recognitionFab: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 6,
   },
   searchBox: {
     flexDirection: 'row',
@@ -778,11 +786,6 @@ const styles = createStyle({
     height: S.searchBoxHeight,
     borderRadius: S.searchBoxRadius,
     borderWidth: 1,
-  },
-  discoverySearchBox: {
-    marginHorizontal: S.discoveryPaddingH + S.boardBoxInset,
-    marginTop: S.boardBoxPadding,
-    marginBottom: S.boardBoxPadding,
   },
   input: {
     flex: 1,

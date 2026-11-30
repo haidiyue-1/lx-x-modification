@@ -55,10 +55,6 @@ declare global {
 
       'common.drawerLayoutPosition': 'left' | 'right'
 
-      'common.homeChipPosition': AddMusicLocationType
-      'common.searchBoxPosition': AddMusicLocationType
-      'common.myAccountCardPosition': AddMusicLocationType
-
       'common.splitLeaderboard': boolean
 
       'common.isCarMode': boolean

@@ -1,5 +1,5 @@
-import { memo, useCallback } from 'react'
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { memo } from 'react'
+import { ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 
 import Text from '@/components/common/Text'
 import StatusBar from '@/components/common/StatusBar'
@@ -7,9 +7,11 @@ import { useTheme, useSurface } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import commonState from '@/store/common/state'
 import { navigations } from '@/navigation'
-import { closeToolPage, openToolPage } from '@/core/toolOverlay'
+import { openToolPage } from '@/core/toolOverlay'
 import { useBottomPlayerSafePadding } from '@/hooks/useBottomPlayerSafePadding'
 import { renderSidebarIcon } from '../sidebarIcon'
+import LocalMusic from '@/screens/Home/Views/LocalMusic'
+import OnlineDrive from '@/screens/Home/Views/OnlineDrive'
 import { createStyle } from '@/utils/tools'
 
 const handleVisualizer = () => {
@@ -18,14 +20,15 @@ const handleVisualizer = () => {
 }
 
 /**
- * Landing page for the "tools" bottom tab. Groups all the entries that used to
- * live in the side drawer so the drawer can be removed entirely.
+ * Landing page for the "tools" bottom tab. A 3-page horizontal pager:
+ * tools / local music / online drive.
  */
 export default memo(() => {
   const theme = useTheme()
   const surface = useSurface()
   const t = useI18n()
   const safePadding = useBottomPlayerSafePadding()
+  const { width: windowWidth } = useWindowDimensions()
 
   const rows = [
     {
@@ -53,29 +56,39 @@ export default memo(() => {
   return (
     <View style={[styles.root, { backgroundColor: theme['c-page-base'] }]}>
       <StatusBar />
-      <ScrollView contentContainerStyle={{ paddingBottom: safePadding + 24 }}>
-        <View style={[styles.card, { backgroundColor: surface.surface, borderColor: surface.border }]}>
-          <Text size={16} style={styles.cardTitle} color={theme['c-font']}>
-            {t('nav_group_tools')}
-          </Text>
-          {rows.map((row) => (
-            <TouchableOpacity
-              key={row.label}
-              activeOpacity={0.7}
-              onPress={row.onPress}
-              style={styles.row}
-            >
-              <View style={styles.iconBox}>{renderSidebarIcon(row.icon, 20, theme['c-font'])}</View>
-              <Text size={14} style={styles.rowLabel} color={theme['c-font']}>
-                {row.label}
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        style={styles.pager}
+      >
+        <View style={{ width: windowWidth, flex: 1 }}>
+          <ScrollView contentContainerStyle={{ paddingBottom: safePadding + 24 }}>
+            <View style={[styles.card, { backgroundColor: surface.surface, borderColor: surface.border }]}>
+              <Text size={16} style={styles.cardTitle} color={theme['c-font']}>
+                {t('nav_group_tools')}
               </Text>
-            </TouchableOpacity>
-          ))}
-          <TouchableOpacity activeOpacity={0.7} onPress={closeToolPage} style={styles.back}>
-            <Text size={13} color={theme['c-font-sub']}>
-              {t('back')}
-            </Text>
-          </TouchableOpacity>
+              {rows.map((row) => (
+                <TouchableOpacity
+                  key={row.label}
+                  activeOpacity={0.7}
+                  onPress={row.onPress}
+                  style={styles.row}
+                >
+                  <View style={styles.iconBox}>{renderSidebarIcon(row.icon, 20, theme['c-font'])}</View>
+                  <Text size={14} style={styles.rowLabel} color={theme['c-font']}>
+                    {row.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+        <View style={{ width: windowWidth, flex: 1 }}>
+          <LocalMusic toolsTarget="header" />
+        </View>
+        <View style={{ width: windowWidth, flex: 1 }}>
+          <OnlineDrive />
         </View>
       </ScrollView>
     </View>
@@ -84,6 +97,7 @@ export default memo(() => {
 
 const styles = createStyle({
   root: { flex: 1 },
+  pager: { flex: 1 },
   card: {
     margin: 16,
     borderRadius: 12,
@@ -99,5 +113,4 @@ const styles = createStyle({
   },
   iconBox: { width: 32, alignItems: 'center', justifyContent: 'center' },
   rowLabel: { marginLeft: 8 },
-  back: { paddingHorizontal: 16, paddingVertical: 14 },
 })

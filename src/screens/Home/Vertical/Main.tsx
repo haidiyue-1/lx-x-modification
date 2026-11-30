@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSettingDetailTitle, useHideHomeHeader } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
-import { Dimensions, Keyboard, PanResponder, useWindowDimensions, View } from 'react-native'
+import { Dimensions, Keyboard, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing as REasing,
@@ -12,6 +12,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated'
 import SearchPage from './SearchPage'
+import SlideInFromRight from '@/components/common/SlideInFromRight'
 import HomePage from './HomePage'
 import LeaderboardPage from './LeaderboardPage'
 
@@ -258,6 +259,26 @@ const Main = () => {
   const splitLeaderboard = useSettingValue('common.splitLeaderboard')
   const homePageScroll = useSettingValue('common.homePageScroll')
 
+  // Search is no longer a pager page: it opens as a full-screen overlay on top of Home.
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchOpenRef = useRef(false)
+  const searchCloseRef = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    searchOpenRef.current = searchOpen
+  }, [searchOpen])
+
+  // Deeplinks and other external triggers still call setNavActiveId('nav_search').
+  // Route them into the overlay instead of the pager, then bounce the active nav home.
+  useEffect(() => {
+    const handleNavId = (id: NAV_ID_Type) => {
+      if (id !== 'nav_search' || searchOpenRef.current) return
+      setSearchOpen(true)
+      setNavActiveId('nav_love')
+    }
+    global.state_event.on('navActiveIdUpdated', handleNavId)
+    return () => global.state_event.off('navActiveIdUpdated', handleNavId)
+  }, [])
+
   useEffect(() => {
     trackEntityNav(commonState.navActiveId)
   }, [commonState.navActiveId])
@@ -284,6 +305,11 @@ const Main = () => {
     if (!isHomeOnTop()) {
       if (__DEV__) console.log('[UI][main_back] yield (top is not home) -> false')
       return false
+    }
+
+    if (searchOpenRef.current) {
+      searchCloseRef.current?.()
+      return true
     }
 
     if (toolPage) {
@@ -313,6 +339,8 @@ const Main = () => {
     const menus = SIDEBAR_NAV_IDS.filter((id) => {
       if (id === 'nav_plaza_songlist' && !splitLeaderboard) return false
       if (TOOL_NAV_IDS.includes(id)) return false
+      // Search now opens as a full-screen overlay instead of a pager page.
+      if (id === 'nav_search') return false
       return true
     })
       .map((id) => NAV_MENUS.find((menu) => menu.id === id))
@@ -724,12 +752,11 @@ const Main = () => {
 
   const pageComponents = useMemo(() => {
     const map: Partial<Record<NAV_ID_Type, ReactNode>> = {
-      nav_search: <SearchPage />,
-
       nav_top: splitLeaderboard ? <LeaderboardPage fixedTab="boards" /> : <LeaderboardPage />,
       nav_plaza_songlist: <LeaderboardPage fixedTab="playlists" />,
       nav_love: (
         <HomePage
+          onOpenSearch={() => setSearchOpen(true)}
           onOpenArtist={(artist) => {
             const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
             if (!componentId) return
@@ -809,6 +836,23 @@ const Main = () => {
           />
         )
       })}
+      {searchOpen ? (
+        <SlideInFromRight
+          onClosed={() => {
+            searchCloseRef.current = null
+            setSearchOpen(false)
+          }}
+        >
+          {(close) => {
+            searchCloseRef.current = close
+            return (
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-page-base'] }]}>
+                <SearchPage onBack={close} />
+              </View>
+            )
+          }}
+        </SlideInFromRight>
+      ) : null}
     </View>
   )
 }

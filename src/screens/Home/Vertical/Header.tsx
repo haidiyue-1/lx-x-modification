@@ -65,7 +65,8 @@ const LeftHeader = ({
     id === 'nav_setting' && titleOverride === t('setting_basic_source_test_title')
   const isSearchPage = id === 'nav_search'
   const showSearchEntry = id === 'nav_setting'
-  const canOpenMenu = true
+  // 侧边抽屉已改为底部 tab，云盘页左上角“打开菜单”按钮已失效；只对云盘页隐藏，不影响其它页面。
+  const canOpenMenu = id !== 'nav_webdav' && id !== 'nav_onedrive'
 
   const isToolPage = TOOL_NAV_IDS.includes(id)
   const showBackButton = isSettingDetail || isToolPage
@@ -143,7 +144,8 @@ const RightHeader = ({
     id === 'nav_setting' && titleOverride === t('setting_basic_source_test_title')
   const isSearchPage = id === 'nav_search'
   const showSearchEntry = id === 'nav_setting'
-  const canOpenMenu = true
+  // 侧边抽屉已改为底部 tab，云盘页左上角“打开菜单”按钮已失效；只对云盘页隐藏，不影响其它页面。
+  const canOpenMenu = id !== 'nav_webdav' && id !== 'nav_onedrive'
 
   const isToolPage = TOOL_NAV_IDS.includes(id)
   const showBackButton = isSettingDetail || isToolPage

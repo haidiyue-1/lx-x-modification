@@ -160,7 +160,6 @@ export default memo(
     const [auditionCount, setAuditionCount] = useState(() => auditionCountCache ?? 0)
 
     const source = useSettingValue('common.myPageSource') as MyPageSource
-    const accountCardPosition = useSettingValue('common.myAccountCardPosition')
     const localUserName = useSettingValue('my_page.localUserName')
     const localUserAvatar = useSettingValue('my_page.localUserAvatar')
     const avatarPickerRef = useRef<FileSelectType>(null)
@@ -772,10 +771,6 @@ export default memo(
 
     const bottomPadding = useBottomPlayerSafePadding()
 
-    /*
-      Account card position is a setting: top keeps it as the FlatList header (the
-      original layout); bottom moves it to the footer, below the playlist rows.
-    */
     const accountCard = (
       <EnterAnimProvider>
         <EnterBlock>
@@ -895,7 +890,7 @@ export default memo(
           }
           ListHeaderComponent={
             <EnterAnimProvider>
-              {accountCardPosition === 'top' ? accountCard : null}
+              {accountCard}
 
               <EnterBlock>
                 <Text
@@ -984,7 +979,6 @@ export default memo(
               </EnterBlock>
             </EnterAnimProvider>
           }
-          ListFooterComponent={accountCardPosition === 'bottom' ? accountCard : null}
           contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
           showsVerticalScrollIndicator={false}
         />
