@@ -210,6 +210,9 @@ export default memo(() => {
       >
         <View style={styles.iconBox}>
           <TabIcon icon={tab.icon} color={active ? accent : theme['c-font-label']} />
+          {active ? (
+            <View style={[styles.activeDot, { backgroundColor: accent }]} />
+          ) : null}
         </View>
         <Text
           size={10}
@@ -269,9 +272,16 @@ const styles = createStyle({
   },
   iconBox: {
     width: 44,
-    height: 28,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  activeDot: {
+    position: 'absolute',
+    bottom: -1,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   labelActive: {
     fontWeight: '600',

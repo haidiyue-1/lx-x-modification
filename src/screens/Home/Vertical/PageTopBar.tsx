@@ -111,7 +111,8 @@ const styles = createStyle({
     marginRight: 12,
   },
   title: {
-    fontWeight: '500',
+    fontWeight: '600',
+    letterSpacing: 0.3,
     flexShrink: 1,
   },
   subtitle: {
