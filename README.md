@@ -48,3 +48,4 @@
 - [hanxi/xiaomusic](https://github.com/hanxi/xiaomusic) — 小爱音箱协同
 - [l-1124/QQMusicApi](https://github.com/l-1124/QQMusicApi) — QQ 音乐接口
 - [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi) — 酷狗音乐接口
+- [bamboostrip/shiyin-music](https://github.com/bamboostrip/shiyin-music) — 时音，无需后端、多端适配的第三方音乐客户端（Flutter + Rust）
