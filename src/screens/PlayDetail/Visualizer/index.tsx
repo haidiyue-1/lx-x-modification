@@ -9,6 +9,7 @@ import { createStyle } from '@/utils/tools'
 import { WebViewSyncManager } from './WebViewSyncManager'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import { webPlayerLog } from '@/utils/webPlayerLog'
+import { resetOrientationAfterVisualizer } from '@/navigation/navigation'
 
 const WEBVIEW_ASSETS = 'file:///android_asset/sonic-topography/index.html'
 
@@ -83,6 +84,8 @@ export default memo(({ componentId }: { componentId: string }) => {
       } catch {}
       syncRef.current?.destroy()
       syncRef.current = null
+      // 可视化页强制横屏，退出后要把宿主页面恢复成竖屏（否则会一直停在横屏）
+      resetOrientationAfterVisualizer()
     }
   }, [])
 
