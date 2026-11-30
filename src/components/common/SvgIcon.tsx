@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import Svg, { G, Path, Rect, Line, Circle } from 'react-native-svg'
 import { scaleSizeW } from '@/utils/pixelRatio'
+import { useTheme } from '@/store/theme/hook'
 
 interface SvgIconProps {
   name: string
@@ -518,19 +519,23 @@ const AnalyticsTrendIcon = ({ size, color }: { size: number; color: string }) =>
   </Svg>
 )
 
-export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000', style }: SvgIconProps) => {
+export const SvgIcon = memo(({ name, size = 15, rawSize, color, style }: SvgIconProps) => {
+  const theme = useTheme()
+  // 与 Icon 封装保持一致：没显式传色时跟随主题前景色，
+  // 避免深色主题下硬编码 #000 的 SVG 图标看不见。
+  const iconColor = color ?? theme['c-font']
   const finalSize = rawSize ?? scaleSizeW(size)
 
   const renderIcon = () => {
     switch (name) {
       case 'server':
-        return <ServerIcon size={finalSize} color={color} />
+        return <ServerIcon size={finalSize} color={iconColor} />
       case 'calendar':
-        return <CalendarIcon size={finalSize} color={color} />
+        return <CalendarIcon size={finalSize} color={iconColor} />
       case 'artist':
-        return <ArtistIcon size={finalSize} color={color} />
+        return <ArtistIcon size={finalSize} color={iconColor} />
       case 'album-disc':
-        return <AlbumDiscIcon size={finalSize} color={color} />
+        return <AlbumDiscIcon size={finalSize} color={iconColor} />
       case 'platform-netease':
         return <NetEaseLogoIcon size={finalSize} />
       case 'platform-qq':
@@ -538,51 +543,51 @@ export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000', style }
       case 'platform-kugou':
         return <KugouLogoIcon size={finalSize} />
       case 'sync-password':
-        return <SyncPasswordIcon size={finalSize} color={color} />
+        return <SyncPasswordIcon size={finalSize} color={iconColor} />
       case 'onedrive':
-        return <OneDriveIcon size={finalSize} color={color} />
+        return <OneDriveIcon size={finalSize} color={iconColor} />
       case 'heartbeat':
-        return <HeartbeatIcon size={finalSize} color={color} />
+        return <HeartbeatIcon size={finalSize} color={iconColor} />
       case 'folder':
-        return <FolderIcon size={finalSize} color={color} />
+        return <FolderIcon size={finalSize} color={iconColor} />
       case 'music-list':
-        return <MusicListIcon size={finalSize} color={color} />
+        return <MusicListIcon size={finalSize} color={iconColor} />
       case 'online-playlist':
-        return <OnlinePlaylistIcon size={finalSize} color={color} />
+        return <OnlinePlaylistIcon size={finalSize} color={iconColor} />
       case 'local-music':
-        return <LocalMusicIcon size={finalSize} color={color} />
+        return <LocalMusicIcon size={finalSize} color={iconColor} />
       case 'account-permissions':
-        return <AccountPermissionsIcon size={finalSize} color={color} />
+        return <AccountPermissionsIcon size={finalSize} color={iconColor} />
       case 'locate':
-        return <LocateIcon size={finalSize} color={color} />
+        return <LocateIcon size={finalSize} color={iconColor} />
       case 'export':
-        return <ExportIcon size={finalSize} color={color} />
+        return <ExportIcon size={finalSize} color={iconColor} />
       case 'expand':
-        return <ExpandIcon size={finalSize} color={color} />
+        return <ExpandIcon size={finalSize} color={iconColor} />
       case 'collapse':
-        return <CollapseIcon size={finalSize} color={color} />
+        return <CollapseIcon size={finalSize} color={iconColor} />
       case 'platform-switch':
-        return <PlatformSwitchIcon size={finalSize} color={color} />
+        return <PlatformSwitchIcon size={finalSize} color={iconColor} />
       case 'lyric':
-        return <LyricIcon size={finalSize} color={color} />
+        return <LyricIcon size={finalSize} color={iconColor} />
       case 'music-recognition':
-        return <MusicRecognitionIcon size={finalSize} color={color} />
+        return <MusicRecognitionIcon size={finalSize} color={iconColor} />
       case 'web-visualizer':
-        return <WebVisualizerIcon size={finalSize} color={color} />
+        return <WebVisualizerIcon size={finalSize} color={iconColor} />
       case 'fuzzy-search':
-        return <FuzzySearchIcon size={finalSize} color={color} />
+        return <FuzzySearchIcon size={finalSize} color={iconColor} />
       case 'speaker':
-        return <SpeakerIcon size={finalSize} color={color} />
+        return <SpeakerIcon size={finalSize} color={iconColor} />
       case 'drag-handle':
-        return <DragHandleIcon size={finalSize} color={color} />
+        return <DragHandleIcon size={finalSize} color={iconColor} />
       case 'leaderboard':
-        return <LeaderboardIcon size={finalSize} color={color} />
+        return <LeaderboardIcon size={finalSize} color={iconColor} />
       case 'analytics-trend':
-        return <AnalyticsTrendIcon size={finalSize} color={color} />
+        return <AnalyticsTrendIcon size={finalSize} color={iconColor} />
       case 'check':
-        return <CheckIcon size={finalSize} color={color} />
+        return <CheckIcon size={finalSize} color={iconColor} />
       default:
-        return <ActionPathIcon name={name} size={finalSize} color={color} />
+        return <ActionPathIcon name={name} size={finalSize} color={iconColor} />
     }
   }
 
