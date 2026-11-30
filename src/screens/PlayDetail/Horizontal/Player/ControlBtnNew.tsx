@@ -44,7 +44,7 @@ export default ({ onShowPlaylist }: { onShowPlaylist: () => void }) => {
         <Icon name="prevMusic" rawSize={mainIconSize} color={color} />
       </TouchableOpacity>
       <TouchableOpacity
-        style={{ ...styles.mainButton, width: MAIN_SIZE, height: MAIN_SIZE }}
+        style={{ ...styles.mainButton, ...styles.togglePlayMain, width: MAIN_SIZE, height: MAIN_SIZE }}
         activeOpacity={0.5}
         onPress={togglePlay}
       >
@@ -77,6 +77,16 @@ const styles = createStyle({
   mainButton: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // 主播放键：圆形柔雾底 + 柔和阴影，兼容明暗主题
+  togglePlayMain: {
+    borderRadius: 999,
+    backgroundColor: 'rgba(128,128,128,0.16)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 4,
   },
   sideButton: {
     alignItems: 'center',

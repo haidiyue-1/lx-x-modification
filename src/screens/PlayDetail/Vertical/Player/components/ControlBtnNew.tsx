@@ -57,7 +57,7 @@ const ControlBtnNew = () => {
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={[styles.controlBtn, { width: size, height: size }]}
+        style={[styles.controlBtn, styles.mainPlay, { width: size * 1.1, height: size * 1.1 }]}
         activeOpacity={0.5}
         onPress={togglePlay}
       >
@@ -91,6 +91,16 @@ const styles = createStyle({
     alignItems: 'center',
     shadowOpacity: 1,
     textShadowRadius: 1,
+  },
+  // 主播放键：圆形柔雾底 + 柔和阴影，兼容明暗主题
+  mainPlay: {
+    borderRadius: 999,
+    backgroundColor: 'rgba(128,128,128,0.16)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 4,
   },
   newContainer: {
     flexDirection: 'row',
