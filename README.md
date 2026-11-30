@@ -18,6 +18,8 @@
 
 本项目在 lx-music-mobile 与 lx-netease-music-mobile 的基础上继续改造，接入少量功能。
 
+> **测试分支 `ui-preview`（UI 大改）**：把侧边栏改成底部四栏（首页 / 我的 / 工具 / 设置），首页加入搜索入口，平台按钮、搜索框、账号卡片的位置可在设置里切换上/下，主题管理移入设置分组。为便于和正式版在同一台手机上共存测试，该分支的包名改为 `com.haidiyue.music.mobile.preview`。此分支为实验性质，稳定版请使用 master 分支的 release。
+
 - https://github.com/lyswhut/lx-music-mobile
 - https://github.com/souvenp/lx-netease-music-mobile
 
