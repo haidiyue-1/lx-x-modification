@@ -38,6 +38,7 @@ import VideoPlayerManager from '@/components/VideoPlayerManager.tsx'
 import { isHomeOnTop } from './Vertical/v3BackNav'
 
 import { closeToolPage, getToolPage } from '@/core/toolOverlay'
+import { BottomNavHeightProvider } from '@/context/BottomNavHeightContext'
 
 interface Props {
   componentId: string
@@ -263,7 +264,7 @@ export default ({ componentId }: Props) => {
   )
 
   return (
-    <>
+    <BottomNavHeightProvider height={isHorizontalMode ? 0 : undefined}>
       <PageContent allowDynamicBackground={dynamicBgApplied}>
         <View style={styles.root}>
           {isHorizontalMode ? (
@@ -290,7 +291,7 @@ export default ({ componentId }: Props) => {
       <XiaomiWebLoginManager />
       <VideoPlayerManager />
       <ContextSearchManager />
-    </>
+    </BottomNavHeightProvider>
   )
 }
 

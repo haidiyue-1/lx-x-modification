@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export type ToolPageKey = 'plugin' | 'theme' | 'download' | 'xiaoai' | 'setting'
+export type ToolPageKey = 'plugin' | 'theme' | 'download' | 'xiaoai' | 'setting' | 'tools'
 
 let current: ToolPageKey | null = null
 const listeners = new Set<(key: ToolPageKey | null) => void>()

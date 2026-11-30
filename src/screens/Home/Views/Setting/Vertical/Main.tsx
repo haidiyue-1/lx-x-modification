@@ -21,12 +21,13 @@ import Backup from '../settings/Backup'
 import Other from '../settings/Other'
 import About from '../settings/About'
 import LyricDesktopGroup from '../settings/LyricDesktop/Group'
+import ThemeScreen from '../settings/ThemeScreen'
 
 import SourceTest from '../settings/SourceTest'
 import { SectionCard } from '../components/Section'
 import { EnterAnimProvider } from '../components/EnterAnim'
 
-type GroupId = 'play' | 'basic' | 'content' | 'lyric' | 'data' | 'about'
+type GroupId = 'play' | 'basic' | 'theme' | 'content' | 'lyric' | 'data' | 'about'
 
 type SettingGroup = {
   id: GroupId
@@ -50,6 +51,13 @@ const GROUPS: SettingGroup[] = [
     description: '播放、播放器布局与声音效果',
     icon: 'play',
     components: [PlayerStyleSettings, PlayerLayoutSettings, PlayerStrategySettings],
+  },
+  {
+    id: 'theme',
+    title: '主题管理',
+    description: '主题、背景、字体与播放器外观',
+    icon: 'setting-theme',
+    components: [ThemeScreen],
   },
   {
     id: 'content',
@@ -83,6 +91,7 @@ const GROUPS: SettingGroup[] = [
 const SVG_ICONS: Partial<Record<GroupId, string>> = {
   play: 'setting-play',
   basic: 'setting-basic',
+  theme: 'setting-theme',
   data: 'setting-data',
   about: 'setting-other',
 }

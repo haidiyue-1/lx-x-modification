@@ -61,10 +61,7 @@ export default memo(() => {
         )
         return
       case 'setting':
-        if (item.groupId === 'theme') {
-          setNavActiveId('nav_theme')
-          return
-        }
+        // Theme is now a group inside the settings page, not a standalone nav.
         setNavActiveId('nav_setting')
         requestAnimationFrame(() => global.app_event.openSettingGroup(item.groupId))
     }

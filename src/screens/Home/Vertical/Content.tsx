@@ -22,8 +22,10 @@ import {
   registerHomePageOpenInstant,
   registerHomePageSettle,
 } from './homePageTransition'
+import { BOTTOM_NAV_HEIGHT } from '@/context/BottomNavHeightContext'
 
 import ToolOverlay from './ToolOverlay'
+import BottomTabBar from './BottomTabBar'
 
 const MAX_WIDTH = scaleSizeW(420)
 
@@ -141,10 +143,10 @@ const Content = ({
           widthPercentageMax={MAX_WIDTH}
           visibleNavNames={[COMPONENT_IDS.home]}
           drawerPosition={drawerLayoutPosition}
-          drawerLockMode={undefined}
+          drawerLockMode="locked-closed"
           renderNavigationView={navigationView}
           sourceNativeId={LIQUID_GLASS_SOURCE_ID}
-          edgeBottomInset={fixedPlayerSlot ? fixedBarHeight : 0}
+          edgeBottomInset={(fixedPlayerSlot ? fixedBarHeight : 0) + BOTTOM_NAV_HEIGHT}
           overlayContent={
             floatingPlayerSlot || fixedPlayerSlot ? (
               <>
@@ -163,6 +165,7 @@ const Content = ({
       </View>
 
       <ToolOverlay />
+      <BottomTabBar />
     </View>
   )
 }

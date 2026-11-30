@@ -6,8 +6,6 @@ import { useSurface, useTheme } from '@/store/theme/hook'
 import { useStatusbarHeight } from '@/store/common/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { createStyle } from '@/utils/tools'
-import { useHorizontalMode } from '@/utils/hooks'
-import DrawerMenuButton from './DrawerMenuButton'
 import { pageTopBarHeight } from './topBar'
 
 const BAR_PADDING_LEFT = 12
@@ -25,14 +23,9 @@ export default memo(({ title, subtitle, right, onBack }: Props) => {
   const surface = useSurface()
   const statusBarHeight = useStatusbarHeight()
   const isRight = useSettingValue('common.drawerLayoutPosition') === 'right'
-  const isHorizontalMode = useHorizontalMode()
-  /*
-    First-level pages (home / search / leaderboard / local / drive / mine) open the sidebar
-    from the title too, not only from the round button. Tool pages (download / plugin / theme
-    / settings) and sub pages all pass `onBack`, so a tap on their title keeps meaning
-    "back"; landscape has no drawer to open at all.
-  */
-  const titleOpensMenu = !onBack && !isHorizontalMode
+  // The side drawer is gone (replaced by the bottom tab bar), so first-level
+  // pages no longer open a menu from the title. Only sub pages show a back button.
+  const titleOpensMenu = false
 
   const navButton = onBack ? (
     <TouchableOpacity
@@ -44,9 +37,7 @@ export default memo(({ title, subtitle, right, onBack }: Props) => {
     >
       <Icon name="chevron-left" size={18} color={theme['c-app-bar-font']} />
     </TouchableOpacity>
-  ) : (
-    <DrawerMenuButton />
-  )
+  ) : null
 
   const titleContent = (
     <>

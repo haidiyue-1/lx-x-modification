@@ -14,6 +14,7 @@ import IsHomePageScroll from './IsHomePageScroll'
 import ShowSidebarFooter from './ShowSidebarFooter'
 import LandscapeMode from './LandscapeMode'
 import DrawerLayoutPosition from './DrawerLayoutPosition'
+import ControlPosition from './ControlPosition'
 import SidebarDisplay from './SidebarDisplay'
 import OnlinePlatformVisibility from './OnlinePlatformVisibility'
 import { useI18n } from '@/lang/i18n'
@@ -35,6 +36,18 @@ export default memo(() => {
         <ShareType />
         <LandscapeMode />
         <DrawerLayoutPosition />
+        <ControlPosition
+          settingKey="common.homeChipPosition"
+          label={t('setting_home_chip_position')}
+        />
+        <ControlPosition
+          settingKey="common.searchBoxPosition"
+          label={t('setting_search_box_position')}
+        />
+        <ControlPosition
+          settingKey="common.myAccountCardPosition"
+          label={t('setting_account_card_position')}
+        />
         <SidebarDisplay />
         <FontSize />
         <SubSectionHeading title={t('setting_online_platform_visibility')} />

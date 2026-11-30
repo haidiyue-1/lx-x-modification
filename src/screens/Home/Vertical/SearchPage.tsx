@@ -278,6 +278,7 @@ const SearchPage = memo(() => {
   const onlineVisibility = useSettingValue('online.platformVisibility')
   const isShowHotSearch = useSettingValue('search.isShowHotSearch')
   const isShowHistorySearch = useSettingValue('search.isShowHistorySearch')
+  const searchBoxPosition = useSettingValue('common.searchBoxPosition')
   const availableSources = useMemo(() => {
     const runtime = runtimeSources().filter((id) => isOnlinePlatformVisible(id, 'search'))
     return (id: PlatformId) => runtime.includes(id)
@@ -466,6 +467,57 @@ const SearchPage = memo(() => {
     S.boardBoxInset * 2 -
     S.boardBoxPadding * 2
 
+  /*
+    Search box is decoupled from the type/platform chip row: it only shares visual space
+    with it in the header. Moving the box alone is safe, so `common.searchBoxPosition`
+    relocates just this block. When the box is pinned to the bottom it lives below the
+    hot/history discovery content; while results are showing (no discovery area) it stays
+    in the header so the input remains reachable for editing/clearing.
+  */
+  const renderSearchBox = () => (
+    <View
+      style={[
+        styles.searchBox,
+        {
+          backgroundColor: surface.surface,
+          borderColor: surface.border,
+          borderWidth: StyleSheet.hairlineWidth,
+        },
+      ]}
+    >
+      <Icon name="search-2" size={16} color={theme['c-font-label']} />
+      <RNTextInput
+        ref={inputRef}
+        style={[
+          styles.input,
+          { color: theme['c-font'] },
+          customFontFamily ? { fontFamily: customFontFamily } : null,
+        ]}
+        placeholder={`${t('bottom_nav_search')}${t('search_type_music')}、${t('search_type_singer')}、${t('search_type_songlist')}`}
+        placeholderTextColor={theme['c-font-label']}
+        placeholderTextStyle={customFontFamily ? { fontFamily: customFontFamily } : undefined}
+        value={keyword}
+        returnKeyType="search"
+        onChangeText={(text) => {
+          keywordRef.current = text
+          setKeyword(text)
+          if (!text) {
+            cancelPendingSearch()
+            setSelectedList(null)
+            return
+          }
+          scheduleSearch()
+        }}
+        onSubmitEditing={({ nativeEvent }) => handleSubmit(nativeEvent.text)}
+      />
+      {keyword ? (
+        <TouchableOpacity onPress={handleClearInput} style={styles.clearBtn} activeOpacity={0.7}>
+          <Icon name="close" size={16} color={theme['c-font-label']} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  )
+
   return (
     <>
       <StatusBar />
@@ -483,53 +535,12 @@ const SearchPage = memo(() => {
             </TouchableOpacity>
           }
         />
-        <View style={styles.header}>
-          <View
-            style={[
-              styles.searchBox,
-              {
-                backgroundColor: surface.surface,
-                borderColor: surface.border,
-                borderWidth: StyleSheet.hairlineWidth,
-              },
-            ]}
-          >
-            <Icon name="search-2" size={16} color={theme['c-font-label']} />
-            <RNTextInput
-              ref={inputRef}
-              style={[
-                styles.input,
-                { color: theme['c-font'] },
-                customFontFamily ? { fontFamily: customFontFamily } : null,
-              ]}
-              placeholder={`${t('bottom_nav_search')}${t('search_type_music')}、${t('search_type_singer')}、${t('search_type_songlist')}`}
-              placeholderTextColor={theme['c-font-label']}
-              placeholderTextStyle={customFontFamily ? { fontFamily: customFontFamily } : undefined}
-              value={keyword}
-              returnKeyType="search"
-              onChangeText={(text) => {
-                keywordRef.current = text
-                setKeyword(text)
-                if (!text) {
-                  cancelPendingSearch()
-                  setSelectedList(null)
-                  return
-                }
-                scheduleSearch()
-              }}
-              onSubmitEditing={({ nativeEvent }) => handleSubmit(nativeEvent.text)}
-            />
-            {keyword ? (
-              <TouchableOpacity
-                onPress={handleClearInput}
-                style={styles.clearBtn}
-                activeOpacity={0.7}
-              >
-                <Icon name="close" size={16} color={theme['c-font-label']} />
-              </TouchableOpacity>
-            ) : null}
+        {(searchBoxPosition === 'top' || !showDiscovery) ? (
+          <View style={styles.header}>
+            {renderSearchBox()}
           </View>
-
+        ) : null}
+        <View style={styles.header}>
           <View style={styles.typeRow}>
             <View>
               <View
@@ -706,6 +717,12 @@ const SearchPage = memo(() => {
                 </View>
               </>
             ) : null}
+            {/* Bottom-placed search box: below hot/history discovery content. */}
+            {searchBoxPosition === 'bottom' ? (
+              <View style={styles.discoverySearchBox}>
+                {renderSearchBox()}
+              </View>
+            ) : null}
           </ScrollView>
         ) : (
           <View style={styles.content}>
@@ -761,6 +778,11 @@ const styles = createStyle({
     height: S.searchBoxHeight,
     borderRadius: S.searchBoxRadius,
     borderWidth: 1,
+  },
+  discoverySearchBox: {
+    marginHorizontal: S.discoveryPaddingH + S.boardBoxInset,
+    marginTop: S.boardBoxPadding,
+    marginBottom: S.boardBoxPadding,
   },
   input: {
     flex: 1,

@@ -160,6 +160,7 @@ export default memo(
     const [auditionCount, setAuditionCount] = useState(() => auditionCountCache ?? 0)
 
     const source = useSettingValue('common.myPageSource') as MyPageSource
+    const accountCardPosition = useSettingValue('common.myAccountCardPosition')
     const localUserName = useSettingValue('my_page.localUserName')
     const localUserAvatar = useSettingValue('my_page.localUserAvatar')
     const avatarPickerRef = useRef<FileSelectType>(null)
@@ -771,6 +772,89 @@ export default memo(
 
     const bottomPadding = useBottomPlayerSafePadding()
 
+    /*
+      Account card position is a setting: top keeps it as the FlatList header (the
+      original layout); bottom moves it to the footer, below the playlist rows.
+    */
+    const accountCard = (
+      <EnterAnimProvider>
+        <EnterBlock>
+          <View
+            style={[
+              styles.userCard,
+              {
+                backgroundColor: surface.surface,
+                borderColor: surface.border,
+                borderWidth: StyleSheet.hairlineWidth,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.userCardMain}
+              activeOpacity={0.8}
+              onPress={() => setPlatformSheetOpen(true)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: platformSheetOpen }}
+            >
+              {source === 'local' ? (
+                <TouchableOpacity activeOpacity={0.8} onPress={pickAvatar}>
+                  {localUserAvatar ? (
+                    <Image url={localUserAvatar} style={styles.avatar} />
+                  ) : (
+                    <View
+                      style={[
+                        styles.avatar,
+                        { backgroundColor: theme['c-primary-light-700-alpha-500'] },
+                      ]}
+                    >
+                      <AppLogo size={Math.round(MINE.accountCard.avatar * 0.66)} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ) : activeAccount?.profile?.avatar ? (
+                <Image url={activeAccount.profile.avatar} style={styles.platformAvatar} />
+              ) : (
+                <View
+                  style={[
+                    styles.avatar,
+                    { backgroundColor: theme['c-primary-light-700-alpha-500'] },
+                  ]}
+                >
+                  <SvgIcon
+                    name={platformIcon}
+                    size={26}
+                    color={theme['c-primary-font-active']}
+                  />
+                </View>
+              )}
+              <View style={styles.userMeta}>
+                <TouchableOpacity
+                  activeOpacity={source === 'local' ? 0.7 : 1}
+                  disabled={source !== 'local'}
+                  onPress={openRename}
+                >
+                  <Text size={MINE.accountFont.name} color={theme['c-font']} numberOfLines={1}>
+                    {cardTitle}
+                  </Text>
+                </TouchableOpacity>
+                <Text
+                  size={MINE.accountFont.status}
+                  color={theme['c-font-label']}
+                  numberOfLines={1}
+                >
+                  {cardSubtitle}
+                </Text>
+                <Text size={MINE.accountFont.stat} color={theme['c-font-label']} numberOfLines={1}>
+                  {t('my_page_stat_love', { num: statFav })} /{' '}
+                  {t('my_page_stat_playlists', { num: statLists })}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </EnterBlock>
+      </EnterAnimProvider>
+    )
+
     return (
       <>
         <StatusBar />
@@ -811,88 +895,7 @@ export default memo(
           }
           ListHeaderComponent={
             <EnterAnimProvider>
-              <EnterBlock>
-                <View
-                  style={[
-                    styles.userCard,
-                    {
-                      backgroundColor: surface.surface,
-                      borderColor: surface.border,
-                      borderWidth: StyleSheet.hairlineWidth,
-                    },
-                  ]}
-                >
-                  <TouchableOpacity
-                    style={styles.userCardMain}
-                    activeOpacity={0.8}
-                    onPress={() => setPlatformSheetOpen(true)}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: platformSheetOpen }}
-                  >
-                    {source === 'local' ? (
-                      <TouchableOpacity activeOpacity={0.8} onPress={pickAvatar}>
-                        {localUserAvatar ? (
-                          <Image url={localUserAvatar} style={styles.avatar} />
-                        ) : (
-                          <View
-                            style={[
-                              styles.avatar,
-                              { backgroundColor: theme['c-primary-light-700-alpha-500'] },
-                            ]}
-                          >
-                            <AppLogo size={Math.round(MINE.accountCard.avatar * 0.66)} />
-                          </View>
-                        )}
-                      </TouchableOpacity>
-                    ) : activeAccount?.profile?.avatar ? (
-                      <Image url={activeAccount.profile.avatar} style={styles.platformAvatar} />
-                    ) : (
-                      <View
-                        style={[
-                          styles.avatar,
-                          { backgroundColor: theme['c-primary-light-700-alpha-500'] },
-                        ]}
-                      >
-                        <SvgIcon
-                          name={platformIcon}
-                          size={26}
-                          color={theme['c-primary-font-active']}
-                        />
-                      </View>
-                    )}
-                    <View style={styles.userMeta}>
-                      <TouchableOpacity
-                        activeOpacity={source === 'local' ? 0.7 : 1}
-                        disabled={source !== 'local'}
-                        onPress={openRename}
-                      >
-                        <Text
-                          size={MINE.accountFont.name}
-                          color={theme['c-font']}
-                          numberOfLines={1}
-                        >
-                          {cardTitle}
-                        </Text>
-                      </TouchableOpacity>
-                      <Text
-                        size={MINE.accountFont.status}
-                        color={theme['c-font-label']}
-                        numberOfLines={1}
-                      >
-                        {cardSubtitle}
-                      </Text>
-                      <Text
-                        size={MINE.accountFont.stat}
-                        color={theme['c-font-label']}
-                        numberOfLines={1}
-                      >
-                        {t('my_page_stat_love', { num: statFav })} /{' '}
-                        {t('my_page_stat_playlists', { num: statLists })}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                </View>
-              </EnterBlock>
+              {accountCardPosition === 'top' ? accountCard : null}
 
               <EnterBlock>
                 <Text
@@ -981,6 +984,7 @@ export default memo(
               </EnterBlock>
             </EnterAnimProvider>
           }
+          ListFooterComponent={accountCardPosition === 'bottom' ? accountCard : null}
           contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
           showsVerticalScrollIndicator={false}
         />

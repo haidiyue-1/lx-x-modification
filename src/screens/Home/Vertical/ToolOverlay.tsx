@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import ToolsHome from './ToolsHome'
 import PluginManage from '@/screens/Home/Views/PluginManage'
 import ThemePage from '@/screens/Home/Views/Theme'
 import DownloadPage from '@/screens/Home/Views/Download'
@@ -295,6 +296,12 @@ export default memo(({ variant = 'overlay' }: { variant?: 'overlay' | 'pane' }) 
     >
       <PageContent>
         <View style={styles.body}>
+          <View
+            style={[styles.page, shownKey === 'tools' ? null : styles.pageHidden]}
+            pointerEvents={shownKey === 'tools' ? 'auto' : 'none'}
+          >
+            <ToolsHome />
+          </View>
           <View
             style={[styles.page, shownKey === 'plugin' ? null : styles.pageHidden]}
             pointerEvents={shownKey === 'plugin' ? 'auto' : 'none'}
