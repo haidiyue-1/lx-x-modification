@@ -120,8 +120,10 @@ export default ({ componentId }: Props) => {
     [playerHiddenAnim, playerOutDistance]
   )
 
+  // Portrait now uses the vinyl button lifted above the bottom tab bar, so the
+  // floating/fixed mini player is gone there. Landscape keeps the original bar.
   const floatingPlayerBar =
-    playerBarInContentColumn || isFixedBottomPlayer ? null : (
+    isHorizontalMode || playerBarInContentColumn || isFixedBottomPlayer ? null : (
       <Animated.View
         pointerEvents="box-none"
         renderToHardwareTextureAndroid={playerAnimating}
@@ -131,9 +133,11 @@ export default ({ componentId }: Props) => {
       </Animated.View>
     )
   const fixedPlayerBar =
-    isFixedBottomPlayer && !hideBottomPlayer && !playerBarInContentColumn ? (
-      <PlayerBar componentId={componentId} isHome />
-    ) : null
+    !isHorizontalMode
+      ? null
+      : isFixedBottomPlayer && !hideBottomPlayer && !playerBarInContentColumn
+        ? <PlayerBar componentId={componentId} isHome />
+        : null
   const dynamicBgApplied = isDynamicBg && dynamicBgGlobal
 
   useEffect(() => {

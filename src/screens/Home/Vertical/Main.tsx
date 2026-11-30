@@ -647,6 +647,8 @@ const Main = () => {
       PanResponder.create({
         onMoveShouldSetPanResponder: (_e, g) => {
           if (!swipeEnabledRef.current) return false
+          // Search overlay is on top: never let the pager steal its touches.
+          if (searchOpenRef.current) return false
           if (transitionRef.current) return false
           /*
             歌单标签正在拖动时绝不能接管横向手势：一旦接下来，页面被推到
@@ -837,21 +839,23 @@ const Main = () => {
         )
       })}
       {searchOpen ? (
-        <SlideInFromRight
-          onClosed={() => {
-            searchCloseRef.current = null
-            setSearchOpen(false)
-          }}
-        >
-          {(close) => {
-            searchCloseRef.current = close
-            return (
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-page-base'] }]}>
-                <SearchPage onBack={close} />
-              </View>
-            )
-          }}
-        </SlideInFromRight>
+        <View style={[StyleSheet.absoluteFill, { zIndex: 10 }]}>
+          <SlideInFromRight
+            onClosed={() => {
+              searchCloseRef.current = null
+              setSearchOpen(false)
+            }}
+          >
+            {(close) => {
+              searchCloseRef.current = close
+              return (
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-page-base'] }]}>
+                  <SearchPage onBack={close} />
+                </View>
+              )
+            }}
+          </SlideInFromRight>
+        </View>
       ) : null}
     </View>
   )

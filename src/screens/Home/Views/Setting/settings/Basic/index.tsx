@@ -17,9 +17,14 @@ import DrawerLayoutPosition from './DrawerLayoutPosition'
 import SidebarDisplay from './SidebarDisplay'
 import OnlinePlatformVisibility from './OnlinePlatformVisibility'
 import { useI18n } from '@/lang/i18n'
+import { useHorizontalMode } from '@/utils/hooks'
 
 export default memo(() => {
   const t = useI18n()
+  // The portrait layout replaced the side drawer with the bottom tab bar, so
+  // drawer/sidebar-only switches have no visible effect there. Landscape still
+  // uses the Aside sidebar and keeps them.
+  const isHorizontalMode = useHorizontalMode()
 
   return (
     <>
@@ -30,12 +35,12 @@ export default memo(() => {
         <IsStartupAutoPlay />
         <IsStartupPushPlayDetailScreen />
         <IsHomePageScroll />
-        <ShowSidebarFooter />
+        {isHorizontalMode ? <ShowSidebarFooter /> : null}
         <Language />
         <ShareType />
         <LandscapeMode />
-        <DrawerLayoutPosition />
-        <SidebarDisplay />
+        {isHorizontalMode ? <DrawerLayoutPosition /> : null}
+        {isHorizontalMode ? <SidebarDisplay /> : null}
         <FontSize />
         <SubSectionHeading title={t('setting_online_platform_visibility')} />
         <OnlinePlatformVisibility />

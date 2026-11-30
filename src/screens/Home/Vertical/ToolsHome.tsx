@@ -12,6 +12,7 @@ import { useBottomPlayerSafePadding } from '@/hooks/useBottomPlayerSafePadding'
 import { renderSidebarIcon } from '../sidebarIcon'
 import LocalMusic from '@/screens/Home/Views/LocalMusic'
 import OnlineDrive from '@/screens/Home/Views/OnlineDrive'
+import PageTopBar from './PageTopBar'
 import { createStyle } from '@/utils/tools'
 
 const handleVisualizer = () => {
@@ -21,7 +22,8 @@ const handleVisualizer = () => {
 
 /**
  * Landing page for the "tools" bottom tab. A 3-page horizontal pager:
- * tools / local music / online drive.
+ * tools / local music / online drive. Every page carries the same StatusBar +
+ * PageTopBar header so the title size matches the rest of the app.
  */
 export default memo(() => {
   const theme = useTheme()
@@ -55,7 +57,6 @@ export default memo(() => {
 
   return (
     <View style={[styles.root, { backgroundColor: theme['c-page-base'] }]}>
-      <StatusBar />
       <ScrollView
         horizontal
         pagingEnabled
@@ -63,11 +64,10 @@ export default memo(() => {
         style={styles.pager}
       >
         <View style={{ width: windowWidth, flex: 1 }}>
+          <StatusBar />
+          <PageTopBar title={t('nav_group_tools')} />
           <ScrollView contentContainerStyle={{ paddingBottom: safePadding + 24 }}>
             <View style={[styles.card, { backgroundColor: surface.surface, borderColor: surface.border }]}>
-              <Text size={16} style={styles.cardTitle} color={theme['c-font']}>
-                {t('nav_group_tools')}
-              </Text>
               {rows.map((row) => (
                 <TouchableOpacity
                   key={row.label}
@@ -88,6 +88,8 @@ export default memo(() => {
           <LocalMusic toolsTarget="header" />
         </View>
         <View style={{ width: windowWidth, flex: 1 }}>
+          <StatusBar />
+          <PageTopBar title={t('nav_onedrive')} />
           <OnlineDrive />
         </View>
       </ScrollView>
@@ -104,7 +106,6 @@ const styles = createStyle({
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 4,
   },
-  cardTitle: { paddingHorizontal: 16, paddingVertical: 12, fontWeight: '600' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
