@@ -100,15 +100,22 @@ export default memo(({ componentId }: { componentId: string }) => {
 
   useEffect(() => {
     const onBackPress = () => {
-      webPlayerLog('page', 'user_back, sync progress then pop')
+      webPlayerLog('page', 'user_back, pause web first, sync progress then pop')
       let popped = false
       const sync = syncRef.current
 
-      // 先同步进度，再退出。所有路径都保证「先 seek 再 pop」。
+      // 双音根因：退出时原生播放器会被 applyExitProgress 恢复播放，而 WebView 里的音频
+      // 原来要等组件卸载（setTimeout 0）才 injectJavaScript pauseAudio，时机太晚，
+      // 于是两端同时响。这里在按返回的第一时间就暂停 web 音频。
+      try {
+        webViewRef.current?.injectJavaScript('window.pauseAudio&&window.pauseAudio()')
+      } catch {}
+
+      // 先同步进度，再退出。所有路径都保证「先 seek 再 pop」，且只同步一次。
       const exitWith = (pos: number) => {
-        sync?.applyExitProgress(pos)
         if (popped) return
         popped = true
+        sync?.applyExitProgress(pos)
         Navigation.pop(componentId)
         setTimeout(() => resetOrientationAfterVisualizer(), 50)
       }

@@ -38,7 +38,14 @@ export default ({ children }: Props) => {
         ]}
       >
         <View
-          style={{ ...styles.header, backgroundColor: theme['c-primary-light-100-alpha-100'] }}
+          style={[
+            styles.header,
+            {
+              width: '100%',
+              alignSelf: 'stretch',
+              backgroundColor: theme['c-primary-light-100-alpha-100'],
+            },
+          ]}
         ></View>
         {children}
       </Animated.View>
@@ -58,6 +65,8 @@ const styles = createStyle({
     minWidth: 320,
     maxHeight: '78%',
     borderRadius: 4,
+    // 让顶部色条严格贴合弹窗圆角，避免两端露出米色缝隙
+    overflow: 'hidden',
   },
   header: {
     flexGrow: 0,
