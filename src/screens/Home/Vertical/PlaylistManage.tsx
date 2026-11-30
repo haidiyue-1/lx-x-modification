@@ -65,6 +65,11 @@ import {
   saveSelectedTab,
   saveTabOrder,
 } from './mineOrder'
+import {
+  lockHomePagerSwipe,
+  notifyHomePagerAbort,
+  unlockHomePagerSwipe,
+} from './homePageTransition'
 
 export type ListRow = {
   id: string
@@ -610,6 +615,14 @@ const DraggableTab = memo(
             activatedRef.current = false
             movedRef.current = false
             clearTimer()
+            /*
+              手指一按下就锁住主页 pager，并顺手清掉可能残留的转场。
+              pager 的 responder 挂在 Main 根 View 上，只认「横向 > 8」，
+              标签横拖时它会把页面推到半路却又收不到 release，整页
+              pointerEvents 变 none——用户看到的就是「只有底部播放器能点」。
+            */
+            lockHomePagerSwipe()
+            notifyHomePagerAbort()
             cbRef.current.onScrollStart()
             longPressTimer.current = setTimeout(() => {
               longPressTimer.current = null
@@ -635,6 +648,7 @@ const DraggableTab = memo(
           },
           onPanResponderRelease: () => {
             clearTimer()
+            unlockHomePagerSwipe()
             if (activatedRef.current) {
               activatedRef.current = false
               cbRef.current.onEndDrag()
@@ -645,6 +659,7 @@ const DraggableTab = memo(
           },
           onPanResponderTerminate: () => {
             clearTimer()
+            unlockHomePagerSwipe()
             if (!activatedRef.current) return
             activatedRef.current = false
             cbRef.current.onEndDrag()
@@ -678,7 +693,10 @@ export const PlaylistTabs = memo(
     const scrollRef = useRef<ScrollView>(null)
     const scrollXRef = useRef(0)
     const [dragFrom, setDragFrom] = useState<number | null>(null)
-    const [dragDx, setDragDx] = useState(0)
+    // 拖动位移直接喂给 Animated.Value，不再走 setState。
+    // 以前每帧 setDragDx 会让整条 Tab 列（以及外层列表）每帧重新渲染，
+    // 手指快速来回拖几下之后 JS 线程就排满了，看起来就是「拖几次卡死」。
+    const dragDxAnim = useRef(new Animated.Value(0)).current
 
     // Tab 外壳在按下时就接管手势（否则横滑会被外层 ScrollView 抢走，长按永远等不到），
     // 所以「没进入拖动时的横向滑动」要由我们自己滚，才不会丢失滚动能力。
@@ -711,22 +729,22 @@ export const PlaylistTabs = memo(
     const handleBeginDrag = useCallback((index: number) => {
       dragFromRef.current = index
       dragDxRef.current = 0
+      dragDxAnim.setValue(0)
       setDragFrom(index)
-      setDragDx(0)
-    }, [])
+    }, [dragDxAnim])
 
     const handleMoveDrag = useCallback((dx: number) => {
       dragDxRef.current = dx
-      setDragDx(dx)
-    }, [])
+      dragDxAnim.setValue(dx)
+    }, [dragDxAnim])
 
     const handleEndDrag = useCallback(() => {
       const from = dragFromRef.current
       const dx = dragDxRef.current
       dragFromRef.current = null
       dragDxRef.current = 0
+      dragDxAnim.setValue(0)
       setDragFrom(null)
-      setDragDx(0)
       if (from == null || Math.abs(dx) < 8) return
       const count = tabsRef.current.length
       let target = from
@@ -784,7 +802,7 @@ export const PlaylistTabs = memo(
                 onScrollDrag={handleScrollDrag}
                 onTap={() => setTab(key)}
               >
-                <View
+                <Animated.View
                   style={[
                     styles.playlistTabBtn,
                     index > 0 && styles.tabGap,
@@ -793,7 +811,7 @@ export const PlaylistTabs = memo(
                         ? theme['c-primary-light-700-alpha-600']
                         : surface.elevated,
                     },
-                    draggingThis ? { transform: [{ translateX: dragDx }] } : null,
+                    draggingThis ? { transform: [{ translateX: dragDxAnim }] } : null,
                   ]}
                 >
                   <Text
@@ -803,7 +821,7 @@ export const PlaylistTabs = memo(
                   >
                     {`${tabLabel(key)} ${tabCount(key)}`}
                   </Text>
-                </View>
+                </Animated.View>
               </DraggableTab>
             )
           })}
@@ -905,6 +923,9 @@ export const PlaylistRowItem = memo(
           onPanResponderGrant: () => {
             activatedRef.current = false
             clearLongPressTimer()
+            // 行拖是同一条线：按住把手时也锁住 pager，避免左右移动被翻页抢走。
+            lockHomePagerSwipe()
+            notifyHomePagerAbort()
             longPressTimer.current = setTimeout(() => {
               longPressTimer.current = null
               activatedRef.current = true
@@ -925,12 +946,14 @@ export const PlaylistRowItem = memo(
           },
           onPanResponderRelease: () => {
             clearLongPressTimer()
+            unlockHomePagerSwipe()
             if (!activatedRef.current) return
             activatedRef.current = false
             onDragEnd?.()
           },
           onPanResponderTerminate: () => {
             clearLongPressTimer()
+            unlockHomePagerSwipe()
             if (!activatedRef.current) return
             activatedRef.current = false
             onDragCancel?.()
@@ -1157,6 +1180,9 @@ const DraggableRowFrame = memo(
           onPanResponderGrant: () => {
             activatedRef.current = false
             clearLongPressTimer()
+            // 行拖是同一条线：按住把手时也锁住 pager，避免左右移动被翻页抢走。
+            lockHomePagerSwipe()
+            notifyHomePagerAbort()
             longPressTimer.current = setTimeout(() => {
               longPressTimer.current = null
               activatedRef.current = true
@@ -1177,12 +1203,14 @@ const DraggableRowFrame = memo(
           },
           onPanResponderRelease: () => {
             clearLongPressTimer()
+            unlockHomePagerSwipe()
             if (!activatedRef.current) return
             activatedRef.current = false
             onDragEnd?.()
           },
           onPanResponderTerminate: () => {
             clearLongPressTimer()
+            unlockHomePagerSwipe()
             if (!activatedRef.current) return
             activatedRef.current = false
             onDragCancel?.()

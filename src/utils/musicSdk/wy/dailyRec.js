@@ -60,6 +60,22 @@ export default {
         `[WY][daily_rec] get_daily_recommend_failed, retry_attempt=${retryNum + 1}...`,
         error.message
       )
+      /*
+        原来失败就立刻重发，连续三次全打在同一秒，网易那边只会继续风控，
+        最后对用户抛一个光秃秃的 `try max num`（界面上就是「加载失败：try max num」，
+        完全看不出是未登录 / 被限流 / 该歌单为空）。
+        这里补两点：
+        1. 每次重试前退避，避免把限流打成持续的失败；
+        2. 三次都失败时，抛出人能看懂的话，而不是把内部重试计数漏给界面。
+      */
+      if (retryNum >= 2) {
+        throw new Error(
+          error && error.message && error.message !== 'try max num'
+            ? error.message
+            : '网易云每日推荐获取失败，可能是登录状态失效或请求过于频繁，请稍后重试'
+        )
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400 * (retryNum + 1)))
       return this.getList(cookie, retryNum + 1)
     }
   },

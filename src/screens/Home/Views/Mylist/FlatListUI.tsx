@@ -380,6 +380,9 @@ export default memo(
       return () => global.app_event.off('myListMusicUpdate', handleListMusicUpdate)
     }, [allList, refreshListInfo])
 
+    /** 每行当前已经抵消到的目标位移，避免同一个目标被反复 spring。 */
+    const rowTargetsRef = useRef<number[]>([])
+
     const resetAllAnims = useCallback(() => {
       for (const anim of animsRef.current) {
         anim.translateY.stopAnimation()
@@ -389,6 +392,7 @@ export default memo(
         anim.scale.setValue(1)
         anim.opacity.setValue(1)
       }
+      rowTargetsRef.current = []
     }, [])
 
     useEffect(() => {
@@ -448,6 +452,7 @@ export default memo(
       draggingIndexRef.current = index
       targetIndexRef.current = index
       lastTargetRef.current = index
+      rowTargetsRef.current = []
       setDraggingIndex(index)
       setIsTouchingDragHandle(true)
       const anim = animsRef.current[index]
@@ -498,6 +503,15 @@ export default memo(
           if (i > from && i <= to) target = -draggedHeight
         } else if (from > to) {
           if (i >= to && i < from) target = draggedHeight
+        }
+        // 目标没变就别再起一次动画：一次拖拽里 target 每换一次就把所有行重新 spring，
+        // 反复拖动之后被打断的 native 动画越积越多，最终整个列表卡死。
+        if (rowTargetsRef.current[i] === target) continue
+        rowTargetsRef.current[i] = target
+        if (target === 0) {
+          anim.translateY.stopAnimation()
+          anim.translateY.setValue(0)
+          continue
         }
         Animated.spring(anim.translateY, {
           toValue: target,

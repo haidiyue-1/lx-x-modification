@@ -34,6 +34,7 @@ export default () => {
   const enableDurationFilter = useSettingValue(LM_SETTING_KEYS.enableDurationFilter)
   const minDuration = useSettingValue(LM_SETTING_KEYS.minDuration)
   const useMediaStore = useSettingValue(LM_SETTING_KEYS.useMediaStore)
+  const onlineMatch = useSettingValue(LM_SETTING_KEYS.onlineMatch)
 
   const [chooseVisible, setChooseVisible] = useState(false)
   const [dirAction, setDirAction] = useState<'scan' | 'block'>('scan')
@@ -287,6 +288,16 @@ export default () => {
               label={t('local_music_use_media_store')}
               helpTitle={t('local_music_use_media_store')}
               helpDesc={t('local_music_use_media_store_tip')}
+              marginRight={0}
+            />
+          </View>
+          <View style={styles.settingRow}>
+            <CheckBox
+              check={onlineMatch}
+              onChange={(v) => void updateSetting({ [LM_SETTING_KEYS.onlineMatch]: v })}
+              label={t('local_music_online_match')}
+              helpTitle={t('local_music_online_match')}
+              helpDesc={t('local_music_online_match_tip')}
               marginRight={0}
             />
           </View>

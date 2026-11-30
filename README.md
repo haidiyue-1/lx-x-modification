@@ -1,6 +1,6 @@
-<h1 align="center">⚠️ Fully use AI for the revision. ⚠️</h1>
+<h1 align="center">⚠️ 本仓库的改动由 AI 完成 ⚠️</h1>
 
-<p align="center"><b>本仓库相对上游的改动（Bug 修复与功能恢复）全部由 AI 完成，未经过人工逐行审查。<br>请自行评估后再使用；如发现问题，欢迎提 Issue。</b></p>
+<p align="center"><b>本仓库相对上游的改动（缺陷修复与功能恢复）全部由 AI 完成，未经过人工逐行审查。<br>请自行评估后再使用；如发现问题，欢迎提 Issue。</b></p>
 
 ---
 
@@ -9,8 +9,7 @@
 <h1 align="center">LX-X Music 移动版</h1>
 
 <p align="center">
-  <a href="https://github.com/WalnutBai/lx-lxwalnut-music-mobile/releases"><img src="https://img.shields.io/github/v/release/WalnutBai/lx-lxwalnut-music-mobile" alt="Release"></a>
-  <a href="https://github.com/WalnutBai/lx-lxwalnut-music-mobile/actions/workflows/release.yml"><img src="https://github.com/WalnutBai/lx-lxwalnut-music-mobile/actions/workflows/release.yml/badge.svg?branch=master" alt="Build"></a>
+  <a href="https://github.com/haidiyue-1/lx-x-modification/releases"><img src="https://img.shields.io/github/v/release/haidiyue-1/lx-x-modification" alt="Release"></a>
   <img src="https://img.shields.io/badge/React%20Native-0.73.11-61dafb" alt="React Native">
   <img src="https://img.shields.io/badge/Android-API%2021%2B-3ddc84" alt="Android">
 </p>
@@ -29,120 +28,24 @@
 
 ## 本 Fork 相对原版（26.11.28）改了什么
 
-> 详细文档见 [FIXES.md](./FIXES.md)（原「修复说明」）。
+修复详情见 [FIXES.md](./FIXES.md)（原「修复说明」）。
 
-| # | 改动 | 与原版的区别 |
-| --- | --- | --- |
-| 1 | **修复歌单搜索后点歌错位** | 原版在「音乐库 → 歌单」里搜索后，只有第一次点击播放正确，之后点的歌都会变成原始歌单里同位置的那首。现在按歌曲 id 定位，搜索结果里点哪首播哪首，播放队列仍是完整歌单。 |
-| 2 | **恢复「背景图片不透明度」滑块** | 原版已删除该设置，且代码里 `theme.picOpacity` 是死值。现恢复为 0–100 滑块，打通「设置 → 主题 → 实际渲染」整条链路。 |
-| 3 | **恢复「背景模糊度」滑块** | 同上，恢复为 0–30 滑块。 |
-| 4 | **滑块拖动时实时预览** | 原版（以及只恢复 UI 的做法）是松手才刷新。现在拖动过程中背景立即跟随手指变化，松手才落盘保存。 |
-| 5 | **拖动模糊度不再闪白** | 改用仓库自带、此前未被使用的原生 `BlurBackdropView`（API 31+ 走 `RenderEffect` GPU 实时高斯，低版本回退 RenderScript），不再每次重建 `Image` 的解码管线。已在 Android 15 模拟器上逐帧验证。 |
-| 6 | **「自定义背景」国际化** | 原版该区块标题、按钮、toast、文件选择框标题全部硬编码简体中文，繁体界面会露简体，现已走 i18n。 |
+相对原版，本分支的改动集中在四个方面：
 
-以下几项原版删除后**未恢复**，原因见 [FIXES.md](./FIXES.md) 第六节：`隐藏深色背景图`（老版本也无消费点，已改为主题级 `enable-dark-mask`）、`侧边栏跟随主题 / 跟随动态背景`（现由主题 id 自动推断）、`主题模糊渐变 / 分区与子容器不透明度`（26.09.28 版源码中也无实现）。
+- **缺陷修复**：修正歌单搜索后点歌定位错位、启动时的黑白闪屏、曲库页面持续转圈、背景不透明度调节不生效、拖动歌单或标签页若干次后界面卡死、自建歌单与收藏歌单拖动后整页失去响应、酷狗每日推荐「播放全部」误报加载失败、网易云每日推荐偶发报错，以及可视化页进出时播放进度不衔接等问题。
+- **功能恢复**：恢复背景图片不透明度与模糊度滑块，并支持拖动时实时预览；恢复播放地址缓存与换源结果的持久化，冷启动再次播放同一首歌可直接开播，无需重新换源等待。
+- **交互改进**：歌单与标签页支持长按拖动排序；本地音乐新增「在线匹配」开关（默认关闭）；应用内新增更新日志入口；可视化页切歌与退出时同步播放进度。
+- **国际化与文案**：自定义背景相关文案纳入 i18n；「校验播放地址」等设置项文案调整为更直观的表述。
 
-## 分支特性
+## 参考项目
 
-只列本仓库在上游之上新增或重做的部分。
+本仓库在改造过程中参考或借鉴了以下开源项目，在此致谢：
 
-1. **平台拓展**：在 LX-N 原有的基础上扩展到 QQ音乐与酷狗。
-2. **插件**：插件数量上限提高到 100，支持按单平台单独选择插件，支持导出插件，插件音源测试。
-3. **WebDAV**：支持 WebDAV 播放功能。
-4. **小爱音箱**：支持把播放链接推送到小爱音箱进行播放。
-5. **界面风格**：界面主要参照 Toskysun/MusicFree 进行优化。
-6. **听歌识曲**：新增网易云与酷狗两套识曲界面。
-7. **播放策略**：为播放增加播放策略。
-
-## 仓库关系
-
-```text
-lyswhut/lx-music-mobile                  原版，仅网易云单平台
-   └── souvenp/lx-netease-music-mobile   Fork，本仓库的直接上游
-          └── WalnutBai/lx-lxwalnut-music-mobile   本仓库
-```
-
-- **源码、Issue、PR、安装包都在本仓库**：安装包由 Actions 手动触发构建后发布到 [Releases](https://github.com/WalnutBai/lx-lxwalnut-music-mobile/releases)
-- **默认分支是 `master`**，功能与修复直接向它提交 PR
-- 两个上游的文档、常见问题与音源格式说明同样适用，通用问题建议先查原版文档
-
-## 快速开始
-
-### 环境要求
-
-| 依赖 | 版本 |
-| --- | --- |
-| Node.js / npm | >= 18 / >= 8.5.2 |
-| JDK | 21 |
-| Android SDK | compileSdk 35 / targetSdk 29 / minSdk 21 |
-| NDK | 26.1.10909125 |
-
-### 安装与运行
-
-```bash
-git clone https://github.com/WalnutBai/lx-lxwalnut-music-mobile.git
-cd lx-lxwalnut-music-mobile
-npm install            # 必须用 npm，postinstall 会给原生依赖打补丁
-npm run dev            # 调试构建并安装到已连接设备
-```
-
-`postinstall` 会执行 `scripts/apply-*.js` 系列补丁（音效、edge-to-edge、滑块、文件系统等），跳过它们构建出的包行为会异常，不要删除。
-
-### 打包
-
-```bash
-npm run pack:android:debug   # debug APK，包名带 .dev 后缀，可与正式版共存
-npm run pack                 # release APK
-```
-
-### 项目结构
-
-```text
-src/components/   通用组件        src/core/       播放器、音源、云盘、同步等核心逻辑
-src/screens/      页面            src/utils/      工具与各平台 SDK
-src/store/        全局状态        src/navigation/ 导航与 overlay
-android/          Android 工程    scripts/        构建期补丁脚本
-```
-
-## 参与贡献
-
-修 bug、优化交互、补繁体文案、改文档，可以直接提 PR。想加新功能或调整架构，建议先在 Issue 里说下思路，省得做完方向不对。
-
-1. Fork 仓库，**基于 `master`** 新建分支（如 `fix/kg-cookie-fallback`、`feat/xxx`）
-2. 本地验证：`npm run dev`；改了原生代码再跑 `npm run pack:android:debug`
-3. 自检：`npx tsc --noEmit` 错误数不得增加，`npx --yes prettier@3.3.3 --write "src/**/*.{ts,tsx,js}"` 保持风格
-4. 推送分支，向 `master` 发起 PR，写清解决什么问题、改了哪些文件、如何验证
-
-> [!NOTE]
-> 一个 PR 只做一件事，不夹带无关改动；提交前说明要解决的问题、涉及的文件和验证方式；界面改动附截图或录屏；不要提交密钥、构建产物与依赖目录。改动面较大的，建议先开 Issue 交流思路，避免做完方向不一致。
-
-## 问题反馈
-
-请走 [Issues](https://github.com/WalnutBai/lx-lxwalnut-music-mobile/issues)，附上 App 版本（设置 → 关于）、机型与系统版本、复现步骤、期望与实际表现。播放失败相关问题请一并附上 设置 → 日志 的记录，没有日志基本无法定位。
-
-## 文档
-
-- [常见问题](./FAQ.md) — 播放列表机制、无法试听、桌面歌词、同步与下载
-- [CHANGELOG.md](./CHANGELOG.md) — 历史更新记录
-- [原版文档](https://lyswhut.github.io/lx-music-doc/mobile/) — 音源格式、脚本接口等通用说明
-
-## 贡献者与致谢
-
-本项目全部代码已开源，欢迎任何人参与。对功能有新的想法、发现界面细节不顺、或者音源适配有问题，都可以在 [Issues](https://github.com/WalnutBai/lx-lxwalnut-music-mobile/issues) 提出，也可以直接提交 [PR](https://github.com/WalnutBai/lx-lxwalnut-music-mobile/pulls)，流程见上文「参与贡献」。
-
-感谢所有提交过 PR 与反馈问题的朋友，完整名单见 [Contributors](https://github.com/WalnutBai/lx-lxwalnut-music-mobile/graphs/contributors)。
-
-本项目的完整来源链路：
-
-- [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile) 原版，仅网易云
-- [souvenp/lx-netease-music-mobile](https://github.com/souvenp/lx-netease-music-mobile) 本仓库的直接上游
-- [Toskysun/MusicFree](https://github.com/Toskysun/MusicFree) 界面与交互参考，识曲界面、迷你歌词、播放页背景都借鉴自这里
-- [hanxi/xiaomusic](https://github.com/hanxi/xiaomusic) 小爱音箱协同
-- [l-1124/QQMusicApi](https://github.com/l-1124/QQMusicApi) QQ音乐接口
-- [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi) 酷狗接口
-
-另外感谢 React Native 及其生态下的所有开源项目。
-
-## License
-
-[Apache License 2.0](./LICENSE)，与上游保持一致。
+- [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile) — 原版，仅网易云
+- [souvenp/lx-netease-music-mobile](https://github.com/souvenp/lx-netease-music-mobile) — 直接上游
+- [WalnutBai/lx-lxwalnut-music-mobile](https://github.com/WalnutBai/lx-lxwalnut-music-mobile) — 本分支的基线版本
+- [Toskysun/MusicFree](https://github.com/Toskysun/MusicFree) — 界面与交互参考
+- [hanxi/xiaomusic](https://github.com/hanxi/xiaomusic) — 小爱音箱协同
+- [l-1124/QQMusicApi](https://github.com/l-1124/QQMusicApi) — QQ 音乐接口
+- [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi) — 酷狗音乐接口
+- [chen08209/FlClash](https://github.com/chen08209/FlClash) — 界面设计参考

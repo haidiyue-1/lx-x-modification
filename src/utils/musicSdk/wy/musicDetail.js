@@ -330,6 +330,10 @@ export default {
         limiting or risk-controlling at that point, so an immediate retry just fails again and the
         three attempts end as `try max num`. Back off a little instead.
       */
+      if (retryNum >= 2) {
+        // 三次都失败时不要把内部重试计数（try max num）直接抛到界面。
+        throw new Error('网易云歌曲详情获取失败，可能是登录状态失效或请求过于频繁，请稍后重试')
+      }
       await new Promise((resolve) => setTimeout(resolve, 300 * (retryNum + 1)))
       return this.getList(ids, retryNum + 1, forceQualityDetail)
     }

@@ -82,6 +82,7 @@ declare global {
       'common.localMusic.useMediaStore': boolean
 
       'common.localMusic.blockEnabled': boolean
+      'common.localMusic.onlineMatch': boolean
 
       'common.wy_cookie': string
       'common.wy_serpapi_key': string

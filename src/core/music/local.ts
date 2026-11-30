@@ -17,6 +17,9 @@ import { stat } from '@/utils/fs'
 
 import { searchMusic } from '@/utils/musicSdk'
 import { toNewMusicInfo } from '@/utils'
+import settingState from '@/store/setting/state'
+
+const isOnlineMatchEnabled = () => settingState.setting['common.localMusic.onlineMatch'] === true
 
 let webDAVModule: typeof import('@/core/webdavMusic/drive') | null = null
 let webDAVLog: {
@@ -271,6 +274,11 @@ export const getPicUrl = async ({
     return ''
   }
 
+  if (!isOnlineMatchEnabled()) {
+    console.log('[LOCAL][pic] route=online_match skipped: onlineMatch off')
+    return ''
+  }
+
   console.log('[LOCAL][pic] route=online_match action=search_by_tag')
   try {
     const result = await getOnlineOtherSourcePicByLocal(musicInfo)
@@ -516,6 +524,11 @@ export const getLyricInfo = async ({
     if (lyricInfo?.lyric) {
       return buildLyricInfo(lyricInfo)
     }
+  }
+
+  if (!isOnlineMatchEnabled()) {
+    console.log('[LOCAL][lyric] route=online_match skipped: onlineMatch off')
+    return buildLyricInfo({ lyric: '', tlyric: '', rlyric: '', lxlyric: '' })
   }
 
   console.log('[LOCAL][lyric] route=online_match action=search_by_tag')

@@ -39,12 +39,14 @@ const ENTER_DURATION_MS = 420
 const ENTER_MAX_INDEX = 8
 
 const APP_NAME = 'LX-X Music'
+const CURRENT_REPO = 'https://github.com/haidiyue-1/lx-x-modification'
 const REPO = 'https://github.com/WalnutBai/lx-lxwalnut-music-mobile'
 const ORIGINAL_REPO = 'https://github.com/souvenp/lx-netease-music-mobile'
 const UPSTREAM_REPO = 'https://github.com/lyswhut/lx-music-mobile'
 const REFERENCE_REPO = 'https://github.com/Toskysun/MusicFree'
 
 const CONTRIBUTORS = [
+  { name: 'haidiyue-1', handle: '@haidiyue-1' },
   { name: 'WalnutBai', handle: '@WalnutBai' },
   { name: 'souvenp', handle: '@souvenp' },
   { name: 'lyswhut', handle: '@lyswhut' },
@@ -528,20 +530,32 @@ export default memo(() => {
           </Card>
 
           <Card
-            title="本仓库"
+            title="当前仓库"
             index={3}
+            height={cardHeight}
+            arrow
+            onPress={() => {
+              void openUrl(CURRENT_REPO)
+            }}
+          >
+            <Text size={14}>查看当前仓库</Text>
+          </Card>
+
+          <Card
+            title="源仓库"
+            index={4}
             height={cardHeight}
             arrow
             onPress={() => {
               void openUrl(REPO)
             }}
           >
-            <Text size={14}>查看本仓库</Text>
+            <Text size={14}>查看源仓库</Text>
           </Card>
 
           <Card
             title="贡献者"
-            index={4}
+            index={5}
             height={cardHeight}
             arrow
             onPress={() => {
@@ -553,7 +567,7 @@ export default memo(() => {
 
           <Card
             title="引用仓库"
-            index={5}
+            index={6}
             height={cardHeight}
             arrow
             onPress={() => {
@@ -566,7 +580,7 @@ export default memo(() => {
           {communityGroup ? (
             <Card
               title={communityGroup.label ?? '交流群'}
-              index={6}
+              index={7}
               height={cardHeight}
               onPress={handleCopyCommunityGroup}
             >

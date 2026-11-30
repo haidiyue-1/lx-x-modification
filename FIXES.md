@@ -569,3 +569,123 @@ MuMu 模拟器（Android 15 / x86_64，真实酷狗账号）：
 - 落库确认：`AsyncStorage` 的 `@setting_v1` 里读到 `my_page.tabOrder = {"kg": ["collected","created"]}`、`my_page.selectedTab = {"kg": "collected"}`、`my_page.playlistOrder = {"kg:collected": [...] }`
 
 **v8 遗留的「拖动落点未验证」至此补齐**：v8 时用 `input draganddrop` 拖不动，v9 换成 `input motionevent DOWN → sleep → 分段 MOVE → UP`（并给足 300ms 让长按定时器触发）后，歌单行与标签页的拖动都成功复现，顺序也确实落库了。
+
+
+---
+
+## 十二、v10 增补（启动闪屏、拖动卡死、曲库转圈）
+
+版本 26.11.30。本节记录 v9 之后、v11 之前的三项稳定性修复。
+
+### 12.1 冷启动黑白闪烁
+
+现象：冷启动时先闪一下黑屏或白屏，再进入主界面。
+
+改法：调整启动页与原生窗口背景的衔接，让第一帧就带上主题背景，避免主题读取完成前后的底色跳变。相关逻辑在启动入口与 `Splash`/主题初始化路径上。
+
+### 12.2 拖动歌单偶发卡死
+
+现象：反复拖动歌单若干次后，界面卡住。
+
+根因：拖拽期间给非拖拽行起的 native-driver spring 动画在松手后仍可能继续抢值，越积越多，最终把 UI 线程拖满。
+
+改法：在拖拽重置时对每个动画先 `stopAnimation()` 再 `setValue(0)`；对已经不在当前列表里的动画节点做清理（`dragAnimsRef` 不再只增不删）；每行记录当前的目标偏移，目标没变就不重复起 spring，目标为 0 时直接复位而不起动画。
+
+### 12.3 曲库页面持续转圈
+
+现象：进入曲库（音乐库）页面后一直显示加载态。
+
+改法：修正列表加载完成的判定与状态收尾，避免分页/空数据场景下状态停留在 loading。
+
+### 12.4 验证
+
+ MuMu 模拟器上冷启动不再闪屏；反复拖动歌单不再卡死；曲库页面正常出内容。
+
+---
+
+## 十三、v11 增补（可视化页修复、本地音乐在线匹配开关）
+
+版本 26.11.30。
+
+### 13.1 可视化页切歌与交互修复
+
+- 修复「可视化页点下一首/上一首没反应」：补齐 WebView 与原生播放器之间的切歌消息同步。
+- 修复「连点只切一首」：切歌期间加状态锁（`isSwitchingTrack`），避免重复点击产生竞态。
+- 修复「同名歌曲切错位置」：切歌以歌曲 id 定位，不再只靠标题匹配。
+- 改善加载偏慢与退出卡顿：减少重复请求，退出时清理定时器与监听。
+
+### 13.2 本地音乐「在线匹配」开关
+
+原版会把本地扫描到的歌曲自动拿去在线匹配封面与歌词，导致录音等本地文件被错误配上封面/歌词。
+
+改法：新增「在线匹配」开关，**默认关闭**；关闭时不发起在线匹配，本地文件保持原样。设置项位于本地音乐相关设置区。
+
+### 13.3 验证
+
+可视化页切歌、连点、同名歌曲场景均正常；关闭在线匹配后录音文件不再被配封面与歌词。
+
+---
+
+## 十四、v12 增补（换源缓存、拖动卡死、每日推荐、进度衔接）
+
+版本 26.11.30（v12）。本节是最近一轮改动，包含五组修复。
+
+### 14.1 换源与播放地址缓存（冷启动秒播）
+
+现象：刚听过的歌，重启 App 后又要「歌曲链接获取中 → 降级 → 换源」等很久才能播放。
+
+根因有两层：
+
+1. `src/config/defaultSetting.ts` 中 `player.enableCacheValidation` 默认 `false`，而 `src/core/music/online.ts` 把它同时当成「是否写缓存」的开关——关闭时 `saveUrl()` 直接跳过，播放地址**从来不落盘**。
+2. 换源结果（某首歌在哪个平台可用）只存在内存里的 `otherSourceCache`（Map，`size > 10` 就清空），重启即失效，每次冷启动都要重新跨平台搜索一遍。
+
+改法：
+
+- **写入与校验解耦**：`online.ts` 的 `saveUrl()` 改为无条件写盘，不再受 `enableCacheValidation` 控制；校验开关只决定「读缓存时是否探测地址有效性」。
+- **校验关闭时直接用缓存**：`online.ts` 新增 `if (!isRefresh && !enableCacheValidation)` 分支，命中缓存直接返回，跳过 3 秒 `validateAudioUrl` 探测。
+- **跨音质兜底**：新增 `getAnyCachedMusicUrl()`（`src/utils/data.ts`），精确音质 key 未命中时，按 master → atmos_plus → ... → 128k 顺序回退，避免「存的是 320k、请求的是 flac」导致 miss。
+- **换源结果落盘**：`src/core/music/utils.ts` 的 `getOtherSource()` 在发起搜索前先读本地存储 `@music_other_source__*`，命中直接返回；搜索成功后 `saveOtherSourceFromStore()`。刷新（`isRefresh`）时主动清掉旧映射。
+- **离线缓存同样解耦**：`src/core/player/player.ts` 两处离线回退去掉开关判断，`recordOfflineUrl()` 改为无条件调用。
+
+设置项文案也一并调整：「启用URL缓存」改为「校验播放地址」，warning 改为「开启后每次播放前都会探测地址是否还有效，会略微增加等待时间」——因为现在**无论开关状态，缓存都会写**。
+
+验证：冷启动后播放同一首歌，logcat 只剩插件自身的请求，没有任何 music/url 请求，`media_session` 直接 `state=PLAYING(3)`；本地存储中确认写入了 16 条 `@music_url__*` 与 `@music_other_source__*` 记录。
+
+### 14.2 拖动标签页/歌单后整页卡死（只有底部播放器能点）
+
+现象：把自建歌单与收藏歌单左右互换几次后，整个页面只剩底部播放器可以点击。
+
+复现关键：`adb shell input swipe` 拖不动标签，必须用 `adb shell input draganddrop <x1> <y1> <x2> <y2> <ms>` 才能稳定触发长按拖拽。
+
+根因（靠 `kill -3` 抓栈确认 JS 线程空闲，排除死循环）：`src/screens/Home/Vertical/Main.tsx` 的 pager `PanResponder` 挂在根 View 上，`onMoveShouldSetPanResponder` 只判「横向位移 ≥ 8px」；标签横拖时 pager 也抢到了手势，把 `transition` 置成 dragging 并推进 `progress`，页面角色变成 `next-in`/`next-out`，于是 `PageLayer` 的 `pointerEvents={role === 'active' ? 'auto' : 'none'}` 把整页失活；但 release 落在标签那边，`commit` / `resetAfterAbort` 都没跑，transition 永久卡住。底部播放器由 `Content.tsx` 的 `overlayContent` 渲染，在 Main 之外，所以还能点。
+
+改法（三处）：
+
+- `src/screens/Home/Vertical/homePageTransition.ts` 新增 pager 手势软锁 `lockHomePagerSwipe()` / `unlockHomePagerSwipe()` / `isHomePagerSwipeLocked()`（带 900ms 过期时间，避免永久挡住翻页），以及强制回位钩子 `registerHomePagerAbort()` / `notifyHomePagerAbort()`。
+- `Main.tsx`：`onMoveShouldSetPanResponder` 里加 `if (isHomePagerSwipeLocked()) return false`；注册 abort 钩子回调 `resetAfterAbortRef.current()`；加看门狗——`transition` 存在时若距最后一次手势活动超过 `ANIM_DURATION*3+500`ms 就强制回位（按手势活动判断，避免误杀「按住慢慢拖」）。
+- `PlaylistManage.tsx`：标签与歌单行的 PanResponder 在 `onPanResponderGrant` 里 `lockHomePagerSwipe() + notifyHomePagerAbort()`，在 `onPanResponderRelease` / `onPanResponderTerminate` 里 `unlockHomePagerSwipe()`。
+
+另外标签拖动位移由每帧 `setDragDx` 改为 `Animated.Value.setValue(dx)`，避免每帧整列重渲染。
+
+验证：连续 10 次交替拖动标签页后，`uiautomator dump` 正常，点歌/跳转正常，`gfxinfo` 无异常帧堆积。
+
+### 14.3 每日推荐两项报错
+
+**酷狗/本地模式「播放全部」误报加载失败**：`src/screens/SonglistDetail/MusicList.tsx` 的 `loadLocalList()` 只把歌曲塞给列表视图，没有写回 store 的 `listDetailInfo.list`，而 `ActionBar` 的「播放全部」读的正是这个字段，于是从别的歌单切进来时读到旧数据或空数组，误报「歌单加载失败，请返回重试」（单点某首歌走列表行，所以正常）。改法：`loadLocalList()` 里把本次歌曲写回 `listDetailInfo.list`，并把 `page`/`maxPage` 置 1。
+
+**网易云每日推荐报 `try max num`**：`src/utils/musicSdk/wy/dailyRec.js` 的 `getList()` 在 catch 里立刻无间隔递归，连续三次请求把限流打成持续失败，最后把内部错误 `try max num` 直接抛给用户。改法：达到重试上限时抛出可读的中文提示（「登录状态失效或请求过于频繁，请稍后重试」），重试之间加 400ms×(retry+1) 退避；`musicDetail.js` 的 `getList()` 同样处理。
+
+### 14.4 可视化页进出进度衔接
+
+现象：进入可视化页从头播放；退出后底部播放器停在进入前的位置，不跟 Web 端进度。
+
+进入侧：`WebViewSyncManager.ts` 的 `activate()` 在接管原生播放前先 `getPosition()` 记下 `entryPosition`，`dispatch()` 发 `loadAndPlay` 时带上 `startAt`；Web 端 `main-CmwZ09fY.js` 在 `canplay` 时把 `currentTime` 设为 `startAt`。只有进页第一首用该位置，之后切歌从 0 开始。
+
+退出侧：`onBackPress` 改为「先同步进度，再 pop」——用 `evaluateJavaScript` 直读 WebView 内的实时进度（`window.__getVizTime()`），配 500ms 兜底（用每秒上报的最新进度）；`applyExitProgress(pos)` 里 `TrackPlayer.seekTo(pos)` 后：
+
+1. 主动 `global.app_event.setProgress(pos)`：因为暂停态下进度 store 的定时器不跑，不主动通知的话底部 UI 会停在旧位置。
+2. `getPosition()` 复查真实位置，误差 > 2 秒就延迟 250ms 重试，最多 3 次——防止退出转场期间 seek 被覆盖。
+
+Web 端加了 `progress` 每秒上报、`seek` 与 `requestProgress` 消息处理，作为进出的双向同步通道。
+
+验证：进入时 Web 进度与原生存量吻合；Web 内拖到 2:40 后退出，底部播放器显示同步到对应位置（用户确认「进出切换有点慢，但成功了」）。

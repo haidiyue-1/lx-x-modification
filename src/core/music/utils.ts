@@ -1,7 +1,9 @@
 import musicSdk, { findMusic } from '@/utils/musicSdk'
 import {
-  // getOtherSource as getOtherSourceFromStore,
-  // saveOtherSource as saveOtherSourceFromStore,
+  getAnyCachedMusicUrl,
+  getOtherSource as getOtherSourceFromStore,
+  saveOtherSource as saveOtherSourceFromStore,
+  clearOtherSource as clearOtherSourceFromStore,
   getMusicUrl as getStoreMusicUrl,
   getPlayerLyric,
   getLyric as getStoreLyric,
@@ -13,6 +15,7 @@ import settingState from '@/store/setting/state'
 import { requestMsg } from '@/utils/message'
 import BackgroundTimer from 'react-native-background-timer'
 import { apis } from '@/utils/musicSdk/api-source'
+import { storageDataPrefix } from '@/config/constant'
 
 import { log } from '@/utils/log'
 import { state as userApiState } from '@/store/userApi'
@@ -232,6 +235,24 @@ export const getOtherSource = async (
     return getOtherSourcePromises.get(key)
   }
 
+  /*
+    换源结果（这首歌在其它平台对应哪首）落盘缓存。
+    以前只有内存 Map，重启后就没了，冷启动每次都要重新跨平台搜索——单个平台
+    12 秒超时，串起来就是用户说的「换源换好久才能听到音乐」。
+    内存命中走上面的 otherSourceCache，落盘命中走这里，都跳过后才真的去搜。
+  */
+  if (isRefresh) {
+    // 手动刷新时把旧的落盘结果丢掉，避免一直命中过期映射
+    void clearOtherSourceFromStore([`${storageDataPrefix.musicOtherSource}${key}`])
+  } else {
+    const stored = await getOtherSourceFromStore(key)
+    if (stored.length > 0) {
+      if (otherSourceCache.size > 10) otherSourceCache.clear()
+      otherSourceCache.set(musicInfo, stored)
+      return stored
+    }
+  }
+
   const promise = new Promise<LX.Music.MusicInfoOnline[]>((resolve, reject) => {
     let timeout: null | number = BackgroundTimer.setTimeout(() => {
       timeout = null
@@ -247,7 +268,8 @@ export const getOtherSource = async (
         otherSourceCache.set(musicInfo, source)
 
         if (source.length > 0) {
-          source.forEach((item, index) => {})
+          // 搜到就存起来，下次冷启动直接用
+          void saveOtherSourceFromStore(key, source)
         }
 
         resolve(source)
@@ -620,16 +642,21 @@ export const getOnlineOtherSourceMusicUrl = async ({
     throw new Error(global.i18n.t('toggle_source_failed'))
   }
 
-  const enableCacheValidation = settingState.setting['player.enableCacheValidation']
-
-  const cachedUrl = await getStoreMusicUrl(musicInfo, itemQuality)
-  if (cachedUrl && !isRefresh && enableCacheValidation) {
-    return {
-      url: cachedUrl,
-      musicInfo,
-      quality: itemQuality,
-      qualityDeclared: false,
-      isFromCache: true,
+  if (!isRefresh) {
+    let cachedUrl = await getStoreMusicUrl(musicInfo, itemQuality)
+    if (!cachedUrl) {
+      // 音质设置和上次实际落盘的档位不一致时精确查会 miss，按档位兜底
+      const anyCached = await getAnyCachedMusicUrl(musicInfo)
+      if (anyCached) cachedUrl = anyCached.url
+    }
+    if (cachedUrl) {
+      return {
+        url: cachedUrl,
+        musicInfo,
+        quality: itemQuality,
+        qualityDeclared: false,
+        isFromCache: true,
+      }
     }
   }
 
@@ -1013,17 +1040,22 @@ const handleGetOnlineMusicUrlInner = async ({
   if (preferredQuality !== targetQuality) {
   }
 
-  const enableCacheValidation = settingState.setting['player.enableCacheValidation']
   const debugCacheMode = settingState.setting['player.debugCacheMode']
 
-  const cachedUrl = await getStoreMusicUrl(musicInfo, targetQuality)
-  if (cachedUrl && !isRefresh && enableCacheValidation && debugCacheMode !== 'force-expire') {
-    return {
-      url: cachedUrl,
-      musicInfo,
-      quality: targetQuality,
-      qualityDeclared: false,
-      isFromCache: true,
+  if (!isRefresh && debugCacheMode !== 'force-expire') {
+    let cachedUrl = await getStoreMusicUrl(musicInfo, targetQuality)
+    if (!cachedUrl) {
+      const anyCached = await getAnyCachedMusicUrl(musicInfo)
+      if (anyCached) cachedUrl = anyCached.url
+    }
+    if (cachedUrl) {
+      return {
+        url: cachedUrl,
+        musicInfo,
+        quality: targetQuality,
+        qualityDeclared: false,
+        isFromCache: true,
+      }
     }
   }
 

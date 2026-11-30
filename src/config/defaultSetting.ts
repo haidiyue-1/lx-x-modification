@@ -28,6 +28,7 @@ const defaultSetting: LX.AppSetting = {
   'common.localMusic.enableDurationFilter': true,
   'common.localMusic.minDuration': 60,
   'common.localMusic.useMediaStore': true,
+  'common.localMusic.onlineMatch': false,
   'common.localMusic.blockEnabled': false,
   'common.wy_cookie': '',
   'common.wy_serpapi_key': '',

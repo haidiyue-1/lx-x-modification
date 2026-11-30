@@ -9,6 +9,7 @@ import { createStyle } from '@/utils/tools'
 import { WebViewSyncManager } from './WebViewSyncManager'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import { webPlayerLog } from '@/utils/webPlayerLog'
+import { resetOrientationAfterVisualizer } from '@/navigation/navigation'
 
 const WEBVIEW_ASSETS = 'file:///android_asset/sonic-topography/index.html'
 
@@ -51,6 +52,8 @@ export default memo(({ componentId }: { componentId: string }) => {
   const playMusicInfo = usePlayMusicInfo()
   const lastTrackRef = useRef('')
   const keptAwakeByThisRef = useRef(false)
+  // 卸载 cleanup 只执行一次；重复 destroy 会重复走原生桥
+  const disposedRef = useRef(false)
 
   useEffect(() => {
     webPlayerLog('page', 'web_player_page_open', { componentId })
@@ -77,25 +80,71 @@ export default memo(({ componentId }: { componentId: string }) => {
     syncRef.current = new WebViewSyncManager(webViewRef)
     syncRef.current.activate()
     return () => {
-      webPlayerLog('page', 'page_unmount, release resources')
-      try {
-        webViewRef.current?.injectJavaScript('window.pauseAudio&&window.pauseAudio()')
-      } catch {}
-      syncRef.current?.destroy()
+      if (disposedRef.current) return
+      disposedRef.current = true
+      const sync = syncRef.current
       syncRef.current = null
+      webPlayerLog('page', 'page_unmount, defer release after transition')
+      // 卸载阶段不要做同步原生调用：injectJavaScript / destroy 都走 JS→原生桥，
+      // 放在这里会占住转场第一帧。推迟到下一轮事件循环，让 pop 动画先跑起来。
+      setTimeout(() => {
+        try {
+          webViewRef.current?.injectJavaScript('window.pauseAudio&&window.pauseAudio()')
+        } catch {}
+        try {
+          sync?.destroy()
+        } catch {}
+      }, 0)
     }
   }, [])
 
   useEffect(() => {
     const onBackPress = () => {
-      webPlayerLog('page', 'user_back, pause audio and release takeover')
-      try {
-        webViewRef.current?.injectJavaScript('window.pauseAudio&&window.pauseAudio()')
-      } catch {}
-      syncRef.current?.destroy()
-      setTimeout(() => {
+      webPlayerLog('page', 'user_back, sync progress then pop')
+      let popped = false
+      const sync = syncRef.current
+
+      // 先同步进度，再退出。所有路径都保证「先 seek 再 pop」。
+      const exitWith = (pos: number) => {
+        sync?.applyExitProgress(pos)
+        if (popped) return
+        popped = true
         Navigation.pop(componentId)
-      }, 150)
+        setTimeout(() => resetOrientationAfterVisualizer(), 50)
+      }
+
+      // 兜底：用每秒上报上来的进度（一定能同步，最多差 1 秒）。
+      // 给 evaluateJavaScript 留 500ms；超时或失败就走这个。
+      const fallbackTimer = setTimeout(() => {
+        exitWith(sync?.getLatestWebPosition() ?? 0)
+      }, 500)
+
+      // 精确值：直接读 WebView 里的实时进度；读到后清掉兜底定时器，
+      // 用精确值再 seek 一次（exitWith 内部 applyExitProgress 不重复 pop）。
+      try {
+        webViewRef.current
+          ?.evaluateJavaScript(
+            '(function(){try{return String(window.__getVizTime?window.__getVizTime():0)}catch(e){return "0"}})()'
+          )
+          ?.then((v: string) => {
+            clearTimeout(fallbackTimer)
+            const p = Number(v) || 0
+            webPlayerLog('sync', 'evaluate_exit_position', { position: p })
+            if (p > 0.5) {
+              // pop 还没发生：直接用精确值同步并退出
+              if (!popped) exitWith(p)
+            } else {
+              exitWith(sync?.getLatestWebPosition() ?? 0)
+            }
+          })
+          ?.catch(() => {
+            clearTimeout(fallbackTimer)
+            exitWith(sync?.getLatestWebPosition() ?? 0)
+          })
+      } catch {
+        clearTimeout(fallbackTimer)
+        exitWith(sync?.getLatestWebPosition() ?? 0)
+      }
       return true
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress)

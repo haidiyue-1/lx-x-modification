@@ -484,8 +484,16 @@ export default memo(
     const listDataRef = useRef<MineListRow[]>([])
     listDataRef.current = listData
 
+    /**
+     * 每一行「当前已经抵消到哪个位置」的记录。拖拽时只有当某行的目标位移真的变了
+     * 才给它起动画，避免每次 target 变化就把所有行重新 spring 一遍。
+     */
+    const rowTargetsRef = useRef(new Map<string, number>())
+
     const resetDragAnims = useCallback(() => {
+      const alive = new Set<string>()
       listDataRef.current.forEach((row) => {
+        alive.add(row.key)
         const anim = dragAnimsRef.current.get(row.key)
         if (anim) {
           // 拖拽期间给非拖拽行起的 native-driver spring 不会自动停，
@@ -496,6 +504,14 @@ export default memo(
           anim.setValue(0)
         }
       })
+      // 已经不在列表里的行（删除歌单、切平台）要把值和动画都扔掉，
+      // 否则这个 Map 只增不减，长期使用后会挂在几百个无主 Animated.Value 上。
+      rowTargetsRef.current.clear()
+      for (const key of Array.from(dragAnimsRef.current.keys())) {
+        if (alive.has(key)) continue
+        dragAnimsRef.current.get(key)?.stopAnimation()
+        dragAnimsRef.current.delete(key)
+      }
     }, [])
 
     const handleDragStart = useCallback((index: number) => {
@@ -504,6 +520,7 @@ export default memo(
       dragFromRef.current = index
       dragToRef.current = index
       dragIndexRef.current = index
+      rowTargetsRef.current.clear()
       setDragKey(row.key)
       dragAnimsRef.current.get(row.key)?.stopAnimation()
     }, [])
@@ -526,6 +543,17 @@ export default memo(
         let target = 0
         if (from < to && i > from && i <= to) target = -ROW_STEP
         else if (from > to && i >= to && i < from) target = ROW_STEP
+        // 目标没变就别再起一次动画。以前每换一个 target 就把所有行重新 spring，
+        // 一次拖拽能堆出几十条被打断的 native 动画，反复拖动后越积越多，
+        // 这正是「拖几次之后整个界面卡死、只剩底部播放器能动」的来源。
+        if (rowTargetsRef.current.get(row.key) === target) return
+        rowTargetsRef.current.set(row.key, target)
+        if (target === 0) {
+          // 回到原位不需要动画：省掉一次会被打断的 spring。
+          anim.stopAnimation()
+          anim.setValue(0)
+          return
+        }
         RNAnimated.spring(anim, {
           toValue: target,
           useNativeDriver: true,

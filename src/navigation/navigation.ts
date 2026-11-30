@@ -334,8 +334,42 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
   })
 }
 
+/**
+ * 可视化页是强制横屏（orientation: ['landscape']），而普通页面允许双向
+ * ['portrait', 'landscape']。从可视化 pop 回去时，下层的"允许双向"本身就
+ * 已经包含横屏，系统没有理由再做一次窗口旋转，于是界面会**一直卡在横屏**
+ * （MuMu 这类无传感器事件的设备必现；真机上竖着拿也会因为不再产生新方向
+ * 事件而停在横屏，表现就是退出后画面被拉伸、看起来像卡死）。
+ *
+ * 所以推出时先记下是从哪个页面进来的，退出时对它显式钉一次竖屏，
+ * 等旋转完成再恢复成允许双向（否则方向选项被永久锁死成竖屏）。
+ */
+let visualizerReturnComponentId = ''
+
+export function setVisualizerReturnComponentId(id: string) {
+  visualizerReturnComponentId = id
+}
+
+export function resetOrientationAfterVisualizer() {
+  // 用户开了「横屏模式」时全局都是横屏，没有这个问题
+  if (settingState.setting['common.lockLandscape']) return
+  const id = visualizerReturnComponentId
+  visualizerReturnComponentId = ''
+  if (!id) return
+  Navigation.mergeOptions(id, {
+    layout: { orientation: ['portrait'] },
+  })
+  // 等旋转动画走完再恢复允许双向，避免影响之后正常使用横屏
+  setTimeout(() => {
+    Navigation.mergeOptions(id, {
+      layout: { orientation: ['portrait', 'landscape'] },
+    })
+  }, 600)
+}
+
 export function pushVisualizerScreen(componentId: string) {
   if (!acquirePushSlot(COMPONENT_IDS.visualizer)) return
+  setVisualizerReturnComponentId(componentId)
   requestAnimationFrame(() => {
     void Navigation.push(componentId, {
       component: {
@@ -359,6 +393,16 @@ export function pushVisualizerScreen(componentId: string) {
           layout: {
             componentBackgroundColor: '#000',
             orientation: ['landscape'],
+          },
+          // 可视化是横屏全屏页，退出时不做 slide 动画：
+          // 横屏 → 竖屏的窗口重配置和 slide 转场叠加会明显掉帧、闪屏
+          animations: {
+            push: {
+              waitForRender: false,
+            },
+            pop: {
+              enabled: false,
+            },
           },
         },
       },

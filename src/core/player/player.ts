@@ -461,17 +461,13 @@ const getMusicPlayUrl = async (
   }
 
   if (!url) {
-    const enableCacheValidation = settingState.setting['player.enableCacheValidation']
-    if (!enableCacheValidation) {
-      console.log('OFFLINE_CACHE event=skipped reason=cache_disabled action=failure_strategy')
-    }
     const offlineReqQuality =
       !isLocalMusic && !('progress' in currentMusicInfo)
         ? getPlayQuality(selectedQuality, currentMusicInfo as LX.Music.MusicInfoOnline)
         : selectedQuality
-    const offlineCached = enableCacheValidation
-      ? await getOfflineCachedUrl(musicInfo, offlineReqQuality)
-      : null
+    // 离线缓存不再受「缓存校验」开关限制：校验只是探测地址是否还有效，
+    // 与「本地有没有已经下好的音频」无关。以前关掉校验就完全放弃离线回落。
+    const offlineCached = await getOfflineCachedUrl(musicInfo, offlineReqQuality)
     if (offlineCached) {
       setStatusText('离线播放（已缓存音频）')
       return {
@@ -541,13 +537,7 @@ const getMusicPlayUrl = async (
       console.log(
         `QUALITY_VALIDATE event=validation_error reason=offline_suspected action=fallback_local_cache error=${validation.error}`
       )
-      const enableCacheValidation = settingState.setting['player.enableCacheValidation']
-      if (!enableCacheValidation) {
-        console.log('OFFLINE_CACHE event=skipped reason=cache_disabled action=proceed_local_check')
-      }
-      const offlineCached = enableCacheValidation
-        ? await getOfflineCachedUrl(musicInfo, requestedQuality)
-        : null
+      const offlineCached = await getOfflineCachedUrl(musicInfo, requestedQuality)
       if (offlineCached) {
         setStatusText('离线播放（已缓存音频）')
         return {
@@ -689,13 +679,7 @@ export const setMusicUrl = (
         )
       }
       setResource(result.musicInfo, result.url, playerState.progress.nowPlayTime)
-      if (settingState.setting['player.enableCacheValidation']) {
-        recordOfflineUrl(musicInfo, result.url, effectiveQuality)
-      } else {
-        console.log(
-          `OFFLINE_CACHE event=record_skipped reason=cache_disabled song_id=${musicInfo.id} source=${originalMusicInfo.source}`
-        )
-      }
+      recordOfflineUrl(musicInfo, result.url, effectiveQuality)
       preloadLog.info(`Current song URL ready, triggering preload`)
       startPreload()
     })

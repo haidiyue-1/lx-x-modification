@@ -357,6 +357,16 @@ export default forwardRef<MusicListType, MusicListProps>(
           )
           fullListRef.current = musics
           songlistState.listDetailInfo.total = musics.length
+          /*
+            本地数据源（每日推荐快照、收藏歌单）不走在线分页，之前只把歌曲塞给了列表视图，
+            没有写回 store：`listDetailInfo.list` 还停在上一个歌单的内容或空数组上。
+            于是「播放全部」读到的仍是旧数据 —— 从别的歌单切进酷狗每日推荐点播放全部，
+            就会弹出「歌单加载失败，请返回重试」，而单独点歌（走的是列表视图里的行）却正常。
+            这里把本次的歌曲写回 store，保证播放全部、收藏、批量操作拿到的是同一份数据。
+          */
+          songlistState.listDetailInfo.list = musics
+          songlistState.listDetailInfo.page = 1
+          songlistState.listDetailInfo.maxPage = 1
           const filtered = searchText.trim()
             ? filterList(musics, searchText, isFuzzySearch)
             : musics

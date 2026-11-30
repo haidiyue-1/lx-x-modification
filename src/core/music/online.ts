@@ -3,6 +3,7 @@ import {
   saveMusicUrl,
   invalidateMusicUrl,
   getMusicUrl as getStoreMusicUrl,
+  getAnyCachedMusicUrl,
 } from '@/utils/data'
 import { validateAudioUrl } from './urlValidator'
 import { getMusicUrlIdentityError } from './urlIdentity'
@@ -189,21 +190,55 @@ const getMusicUrlInner = async ({
 
   const targetQuality = getPlayQuality(preferredQuality, currentMusicInfo, silent)
 
+  /*
+    「缓存校验」只决定拿到缓存后要不要再探测一次地址是否还有效，
+    不再决定要不要写缓存。以前这两件事共用一个开关，默认又是关闭校验，
+    结果播放地址从来没有落盘：每次冷启动都要重新向音源要一遍 URL，
+    中间还要跨平台换源，用户看到的就是「重启后要等好久才能听到音乐」。
+    现在永远是先写缓存，校验关掉时直接信缓存、不探测。
+  */
   const enableCacheValidation = settingState.setting['player.enableCacheValidation']
 
-  const shouldSaveCache = enableCacheValidation
-
   const saveUrl = (musicInfo: LX.Music.MusicInfo, quality: LX.Quality, url: string) => {
-    if (shouldSaveCache) {
-      void saveMusicUrl(musicInfo, quality, url)
-    }
+    void saveMusicUrl(musicInfo, quality, url)
   }
 
-  if (isRefresh && enableCacheValidation) {
+  if (isRefresh) {
     await invalidateMusicUrl(currentMusicInfo, targetQuality)
   }
 
-  if (!isRefresh && enableCacheValidation) {
+  if (!isRefresh && !enableCacheValidation) {
+    // 校验关闭：直接信任缓存，跳过 3 秒探测
+    let cachedUrlRaw = await getStoreMusicUrl(currentMusicInfo, targetQuality)
+    let hitQuality: LX.Quality = targetQuality
+    if (!cachedUrlRaw) {
+      /*
+        冷启动时全局音质和这首歌上次实际落盘的音质经常对不上（上次实际是 320k，
+        这次按设置请求 flac），精确查 key 就 miss，接着又去走一遍换源。
+        这里按音质从高到低兜底，只要这首歌任何一个档位有缓存就先拿来播。
+      */
+      const anyCached = await getAnyCachedMusicUrl(currentMusicInfo)
+      if (anyCached) {
+        cachedUrlRaw = anyCached.url
+        hitQuality = anyCached.quality
+      }
+    }
+    if (cachedUrlRaw) {
+      const cachedUrl = normalizeStoredUrl(cachedUrlRaw)
+      if (!settingState.setting['player.debugInjectFakeUrl']) {
+        if (!silent)
+          console.log(
+            `URL_CACHE event=cache_hit action=use_cache_unvalidated quality=${hitQuality} requested=${targetQuality}`
+          )
+        return cachedUrl
+      }
+      if (!silent)
+        console.log(`URL_CACHE event=debug_fake_url_injected purpose=simulate_expired`)
+    } else {
+      if (!silent)
+        console.log(`URL_CACHE event=cache_miss action=request_api quality=${targetQuality}`)
+    }
+  } else if (!isRefresh && enableCacheValidation) {
     let cachedUrl = await getStoreMusicUrl(currentMusicInfo, targetQuality)
     if (cachedUrl) {
       cachedUrl = normalizeStoredUrl(cachedUrl)
@@ -261,9 +296,6 @@ const getMusicUrlInner = async ({
       if (!silent)
         console.log(`URL_CACHE event=cache_miss action=request_api quality=${targetQuality}`)
     }
-  } else if (!isRefresh && !enableCacheValidation) {
-    if (!silent)
-      console.log(`URL_CACHE event=cache_disabled action=request_api quality=${targetQuality}`)
   }
 
   try {
@@ -299,15 +331,12 @@ const getMusicUrlInner = async ({
             `URL_CACHE event=save declared=true quality=${result.quality} url=${result.url}`
           )
         saveUrl(currentMusicInfo, result.quality, result.url)
-      } else if (shouldSaveCache) {
+      } else {
         if (!silent)
           console.log(
             `URL_CACHE event=save declared=false fallback_quality=${targetQuality} url=${result.url}`
           )
         saveUrl(currentMusicInfo, targetQuality, result.url)
-      } else {
-        if (!silent)
-          console.log(`URL_CACHE event=save_skipped reason=cache_disabled url=${result.url}`)
       }
     }
     if (!silent)
@@ -316,7 +345,7 @@ const getMusicUrlInner = async ({
       )
     return result.url
   } catch (apiError) {
-    if (enableCacheValidation) await invalidateMusicUrl(currentMusicInfo, targetQuality)
+    await invalidateMusicUrl(currentMusicInfo, targetQuality)
   }
 
   //         playerAction.setPlayQuality(targetQuality)

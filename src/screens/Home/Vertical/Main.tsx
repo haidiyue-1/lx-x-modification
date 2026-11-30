@@ -46,7 +46,12 @@ import Header, { isOwnHeaderPage } from './Header'
 import PageContent from '@/components/PageContent'
 import { drawerProbeTransition } from '@/utils/drawerPerfProbe'
 import { orderNavMenus } from '../sidebarNav'
-import { notifyHomePageOpenInstant, notifyHomePageSettle } from './homePageTransition'
+import {
+  isHomePagerSwipeLocked,
+  notifyHomePageOpenInstant,
+  notifyHomePageSettle,
+  registerHomePagerAbort,
+} from './homePageTransition'
 import { decideHomePageAction } from './localMusicPageState'
 
 const hideKeys = ['list.isShowAlbumName'] as Readonly<Array<keyof LX.AppSetting>>
@@ -387,6 +392,8 @@ const Main = () => {
   const pushRatio = useSharedValue(PUSH_RATIO)
 
   const dragProgressRef = useRef(0)
+  /** 最后一次 pager 手势活动时间，看门狗靠它区分「用户慢慢拖」和「回调丢了」。 */
+  const lastPagerGestureAtRef = useRef(0)
   const screenWidthRef = useRef(screenWidth)
   screenWidthRef.current = screenWidth
 
@@ -497,6 +504,43 @@ const Main = () => {
   resetAfterAbortRef.current = resetAfterAbort
 
   /*
+    自愈：让别的组件（歌单标签拖动）能把 pager 从半路状态拉回来。
+    卡住时 `transition` 不是 null，页面 role 停在 next-in / next-out，
+    PageLayer 的 pointerEvents 就是 'none'——整页点不动，只剩 Main 之外的
+    底部播放器还能用。这里把状态、进度、role 一起复位。
+  */
+  useEffect(
+    () =>
+      registerHomePagerAbort(() => {
+        resetAfterAbortRef.current()
+      }),
+    []
+  )
+
+  /*
+    看门狗：正常运行中 transition 只会在动画的几百毫秒里存在。
+    它只在「最后手势活动之后又过了很久仍然没结束」时才复位 —— 这样一来
+    用户按住慢慢拖（transition 全程不是 null）不会被误杀，只有 release /
+    terminate 的回调真的丢了（手势被别的 responder 抢走、动画回调没回来）
+    才会兜底复位，避免整页永久失活。
+  */
+  useEffect(() => {
+    if (!transition) return
+    const idleLimit = ANIM_DURATION * 3 + 500
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      if (!transitionRef.current) return
+      if (Date.now() - lastPagerGestureAtRef.current < idleLimit) {
+        timer = setTimeout(tick, 400)
+        return
+      }
+      resetAfterAbortRef.current()
+    }
+    timer = setTimeout(tick, idleLimit)
+    return () => clearTimeout(timer)
+  }, [transition])
+
+  /*
     A transition ref left behind after an interrupted animation would reject every later
     swipe, so clear it whenever the state says no transition is running.
   */
@@ -576,6 +620,12 @@ const Main = () => {
         onMoveShouldSetPanResponder: (_e, g) => {
           if (!swipeEnabledRef.current) return false
           if (transitionRef.current) return false
+          /*
+            歌单标签正在拖动时绝不能接管横向手势：一旦接下来，页面被推到
+            半路而 release 落到标签那边，transition 就永远停在 dragging，
+            整页 pointerEvents 变成 none。软锁带过期时间，不会长期挡住翻页。
+          */
+          if (isHomePagerSwipeLocked()) return false
 
           if (Math.abs(g.dx) < 8) return false
           if (Math.abs(g.dx) <= Math.abs(g.dy) * 1.2) return false
@@ -583,6 +633,7 @@ const Main = () => {
           const direction: 1 | -1 = g.dx < 0 ? 1 : -1
           const to = from + direction
           if (to < 0 || to >= indexMap.length) return false
+          lastPagerGestureAtRef.current = Date.now()
           const next: NavTransition = { from, to, direction, dragging: true }
           transitionRef.current = next
           dragProgressRef.current = 0
@@ -596,6 +647,7 @@ const Main = () => {
         onPanResponderMove: (_e, g) => {
           const current = transitionRef.current
           if (!current) return
+          lastPagerGestureAtRef.current = Date.now()
           const width = Math.max(1, screenWidthRef.current)
           const p = Math.min(1, Math.max(0, Math.abs(g.dx) / width))
           dragProgressRef.current = p
@@ -604,6 +656,7 @@ const Main = () => {
         onPanResponderRelease: (_e, g) => {
           const current = transitionRef.current
           if (!current) return
+          lastPagerGestureAtRef.current = Date.now()
           const p = dragProgressRef.current
           const abortFn = resetAfterAbortRef.current
           const shouldComplete = p > SETTLE_THRESHOLD || Math.abs(g.vx) > 0.35
@@ -625,6 +678,7 @@ const Main = () => {
         onPanResponderTerminate: () => {
           const current = transitionRef.current
           if (!current) return
+          lastPagerGestureAtRef.current = Date.now()
           const abortFn = resetAfterAbortRef.current
           progress.value = withTiming(0, { duration: ANIM_DURATION, easing: ANIM_EASING }, () => {
             runOnJS(abortFn)()

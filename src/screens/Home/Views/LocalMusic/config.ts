@@ -26,6 +26,7 @@ export const LM_SETTING_KEYS = {
   enableDurationFilter: 'common.localMusic.enableDurationFilter',
   minDuration: 'common.localMusic.minDuration',
   useMediaStore: 'common.localMusic.useMediaStore',
+  onlineMatch: 'common.localMusic.onlineMatch',
 } as const
 
 export const LOCAL_MUSIC_DEFAULT_MIN_DURATION = 60

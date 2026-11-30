@@ -370,6 +370,24 @@ export const saveMusicUrl = async (
 export const invalidateMusicUrl = async (musicInfo: LX.Music.MusicInfo, type: LX.Quality) => {
   await saveData(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`, '')
 }
+
+/**
+ * 取这首歌已缓存的任意音质播放地址。
+ *
+ * 冷启动时全局音质设置和这首歌上次实际落盘的音质经常对不上（比如上次实际拿到
+ * 320k，这次请求 flac），只按目标音质精确查会 miss，于是又去走一遍换源。
+ * 这里按音质从高到低兜底，只要有任何一个档位的缓存就先拿来播。
+ */
+export const getAnyCachedMusicUrl = async (
+  musicInfo: LX.Music.MusicInfo
+): Promise<{ url: string; quality: LX.Quality } | null> => {
+  const ordered = [...musicUrlQualities].reverse()
+  for (const quality of ordered) {
+    const url = await getData<string>(`${storageDataPrefix.musicUrl}${musicInfo.id}_${quality}`)
+    if (url) return { url, quality: quality as LX.Quality }
+  }
+  return null
+}
 export const clearMusicUrl = async (keys?: string[]) => {
   if (!keys) keys = (await getAllKeys()).filter((key) => key.startsWith(storageDataPrefix.musicUrl))
   await removeDataMultiple(keys)
