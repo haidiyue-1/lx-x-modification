@@ -48,4 +48,3 @@
 - [hanxi/xiaomusic](https://github.com/hanxi/xiaomusic) — 小爱音箱协同
 - [l-1124/QQMusicApi](https://github.com/l-1124/QQMusicApi) — QQ 音乐接口
 - [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi) — 酷狗音乐接口
-- [chen08209/FlClash](https://github.com/chen08209/FlClash) — 界面设计参考
