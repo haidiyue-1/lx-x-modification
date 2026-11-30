@@ -1,5 +1,12 @@
-import { memo } from 'react'
-import { ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native'
+import { memo, useRef } from 'react'
+import {
+  PanResponder,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 
 import Text from '@/components/common/Text'
 import StatusBar from '@/components/common/StatusBar'
@@ -9,7 +16,8 @@ import { useTheme, useSurface } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import commonState from '@/store/common/state'
 import { navigations } from '@/navigation'
-import { openToolPage } from '@/core/toolOverlay'
+import { closeToolPage, openToolPage } from '@/core/toolOverlay'
+import { setNavActiveId } from '@/core/common'
 import { useBottomPlayerSafePadding } from '@/hooks/useBottomPlayerSafePadding'
 import LocalMusic from '@/screens/Home/Views/LocalMusic'
 import OnlineDrive from '@/screens/Home/Views/OnlineDrive'
@@ -22,6 +30,8 @@ const handleVisualizer = () => {
 }
 
 const TOOL_ICON_SIZE = 20
+const TOOL_ROW_HEIGHT = 52
+const TOOL_ICON_BOX = 32
 
 // The sidebar helper applies per-glyph optical scaling, which made the four
 // tools rows look different sizes. Use one fixed raw size for all of them.
@@ -37,6 +47,12 @@ const ToolRowIcon = memo(({ icon, color }: { icon: string; color: string }) =>
  * Landing page for the "tools" bottom tab. A 3-page horizontal pager:
  * tools / local music / online drive. Every page carries the same StatusBar +
  * PageTopBar header so the title size matches the rest of the app.
+ *
+ * The pager is nested inside the tools overlay, which covers the Main pager.
+ * To reach the neighbouring main tabs without leaving the content area, an
+ * edge swipe on the FIRST tools page (right) opens "mine", and an edge swipe
+ * on the LAST tools page (left) opens "setting". Middle pages and the inward
+ * direction stay with the internal pager.
  */
 export default memo(() => {
   const theme = useTheme()
@@ -44,6 +60,42 @@ export default memo(() => {
   const t = useI18n()
   const safePadding = useBottomPlayerSafePadding()
   const { width: windowWidth } = useWindowDimensions()
+
+  const pagerRef = useRef<ScrollView>(null)
+  const pageIndexRef = useRef(0)
+  const LAST_PAGE = 2
+
+  const goMainTab = (target: 'mine' | 'setting') => {
+    if (target === 'setting') {
+      openToolPage('setting')
+      return
+    }
+    closeToolPage()
+    const handled = (global as any).__homeNavIntent?.('nav_my_playlist') === true
+    if (!handled) setNavActiveId('nav_my_playlist' as any)
+  }
+
+  // Capture the horizontal swipe on the pager edges before the inner ScrollView
+  // consumes it. Only claim the gesture where the pager has nothing left to show
+  // (page 0 going back / last page going forward), so the inner pager keeps
+  // working for every other swipe.
+  const edgePan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_e, g) => {
+        if (Math.abs(g.dx) < 30 || Math.abs(g.dx) <= Math.abs(g.dy) * 1.5) return false
+        const idx = pageIndexRef.current
+        if (idx === 0 && g.dx > 0) return true
+        if (idx === LAST_PAGE && g.dx < 0) return true
+        return false
+      },
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dx) < 30 || Math.abs(g.dx) <= Math.abs(g.dy) * 1.5) return
+        const idx = pageIndexRef.current
+        if (idx === 0 && g.dx > 0) goMainTab('mine')
+        else if (idx === LAST_PAGE && g.dx < 0) goMainTab('setting')
+      },
+    })
+  ).current
 
   const rows = [
     {
@@ -69,18 +121,24 @@ export default memo(() => {
   ]
 
   return (
-    <View style={[styles.root, { backgroundColor: theme['c-page-base'] }]}>
+    <View style={[styles.root, { backgroundColor: theme['c-page-base'] }]} {...edgePan.panHandlers}>
       <ScrollView
+        ref={pagerRef}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         style={styles.pager}
+        onMomentumScrollEnd={(e) => {
+          pageIndexRef.current = Math.round(e.nativeEvent.contentOffset.x / windowWidth)
+        }}
       >
         <View style={{ width: windowWidth, flex: 1 }}>
           <StatusBar />
           <PageTopBar title={t('nav_group_tools')} />
           <ScrollView contentContainerStyle={{ paddingBottom: safePadding + 24 }}>
-            <View style={[styles.card, { backgroundColor: surface.surface, borderColor: surface.border }]}>
+            <View
+              style={[styles.card, { backgroundColor: surface.surface, borderColor: surface.border }]}
+            >
               {rows.map((row) => (
                 <TouchableOpacity
                   key={row.label}
@@ -124,9 +182,14 @@ const styles = createStyle({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    height: TOOL_ROW_HEIGHT,
     paddingHorizontal: 16,
-    paddingVertical: 12,
   },
-  iconBox: { width: 32, alignItems: 'center', justifyContent: 'center' },
+  iconBox: {
+    width: TOOL_ICON_BOX,
+    height: TOOL_ICON_BOX,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   rowLabel: { marginLeft: 8 },
 })
