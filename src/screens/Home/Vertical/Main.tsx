@@ -265,6 +265,10 @@ const Main = () => {
   const searchCloseRef = useRef<(() => void) | null>(null)
   useEffect(() => {
     searchOpenRef.current = searchOpen
+    // Share the state with the Home-level back handler. BackHandler listeners
+    // can fire in registration order, so Home must know a search overlay is up
+    // and yield instead of running its double-press-to-exit branch.
+    ;(global as any).__homeSearchOpen = searchOpen
   }, [searchOpen])
 
   // Deeplinks and other external triggers still call setNavActiveId('nav_search').
@@ -302,14 +306,15 @@ const Main = () => {
       )
     }
 
-    if (!isHomeOnTop()) {
-      if (__DEV__) console.log('[UI][main_back] yield (top is not home) -> false')
-      return false
-    }
-
+    // Search overlay must close first, before any home-top or pager checks.
     if (searchOpenRef.current) {
       searchCloseRef.current?.()
       return true
+    }
+
+    if (!isHomeOnTop()) {
+      if (__DEV__) console.log('[UI][main_back] yield (top is not home) -> false')
+      return false
     }
 
     if (toolPage) {

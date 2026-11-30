@@ -11,6 +11,8 @@ import Animated, {
 
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
+import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { useTheme, useSurface } from '@/store/theme/hook'
 import { useNavActiveId } from '@/store/common/hook'
 import { useIsPlay, usePlayerMusicInfo } from '@/store/player/hook'
@@ -18,7 +20,6 @@ import { useI18n } from '@/lang'
 import { setNavActiveId } from '@/core/common'
 import { closeToolPage, openToolPage, useToolPage } from '@/core/toolOverlay'
 import { BOTTOM_NAV_HEIGHT } from '@/context/BottomNavHeightContext'
-import { renderSidebarIcon } from '../sidebarIcon'
 import commonState from '@/store/common/state'
 import { navigations } from '@/navigation'
 import { createStyle } from '@/utils/tools'
@@ -37,6 +38,22 @@ const MINE_NAVS = [
 const DISC_SIZE = 58
 const DISC_COVER = 44
 const SPIN_DURATION = 20000
+// The vinyl button sits in a dedicated slot between the two tab groups, so it
+// never overlaps a tab label.
+const DISC_SLOT = 76
+const TAB_ICON_SIZE = 22
+
+/**
+ * One fixed raw size for every tab icon. The sidebar helper applies per-glyph
+ * optical scaling, which made the four tools entries visibly different sizes;
+ * the bottom bar deliberately uses a single size so the row reads evenly.
+ */
+const TabIcon = ({ icon, color }: { icon: string; color: string }) =>
+  icon.startsWith('svg:') ? (
+    <SvgIcon name={icon.slice(4)} rawSize={TAB_ICON_SIZE} color={color} />
+  ) : (
+    <Icon name={icon} rawSize={TAB_ICON_SIZE} color={color} />
+  )
 
 /**
  * Vinyl-style play button lifted above the middle of the bottom bar. Tapping it
@@ -63,9 +80,12 @@ const DiscPlayerButton = memo(() => {
 
   const handlePress = useCallback(() => {
     const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
-    if (!componentId || !musicInfo.musicInfo?.id) return
+    // usePlayerMusicInfo() returns the MusicInfo object itself: `id` lives on it
+    // directly. The old `musicInfo.musicInfo?.id` never matched, so the button
+    // silently returned and never opened the player.
+    if (!componentId || !musicInfo.id) return
     navigations.pushPlayDetailScreen(componentId)
-  }, [musicInfo.musicInfo?.id])
+  }, [musicInfo.id])
 
   return (
     <TouchableOpacity
@@ -121,10 +141,6 @@ export default memo(() => {
     if (!handled) setNavActiveId(target as any)
   }, [])
 
-  // PanResponder is created once, so keep the live tab order/actions in refs.
-  const activeTabRef = useRef<TabKey>(activeTab)
-  activeTabRef.current = activeTab
-  const actionsRef = useRef<Partial<Record<TabKey, () => void>>>({})
   const accent = theme['c-primary-font']
 
   const tabs: { key: TabKey; icon: string; label: string; onPress: () => void }[] = [
@@ -154,18 +170,24 @@ export default memo(() => {
     },
   ]
 
-  // Keep each tab's action reachable from the swipe handler.
+  // PanResponder is created once, so keep the live tab state/actions in refs.
+  const activeTabRef = useRef<TabKey>(activeTab)
+  activeTabRef.current = activeTab
+  const actionsRef = useRef<Partial<Record<TabKey, () => void>>>({})
   tabs.forEach((tab) => {
     actionsRef.current[tab.key] = tab.onPress
   })
   const tabOrder: TabKey[] = ['home', 'mine', 'tools', 'setting']
+
+  // Capture the horizontal swipe before the child TouchableOpacity consumes the
+  // gesture, otherwise a tab swipe never reaches this responder.
   const swipePan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) =>
-          Math.abs(g.dx) > 40 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onMoveShouldSetPanResponderCapture: (_e, g) =>
+          Math.abs(g.dx) > 30 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
         onPanResponderRelease: (_e, g) => {
-          if (Math.abs(g.dx) < 40 || Math.abs(g.dx) <= Math.abs(g.dy) * 1.5) return
+          if (Math.abs(g.dx) < 30 || Math.abs(g.dx) <= Math.abs(g.dy) * 1.5) return
           const order = tabOrder.indexOf(activeTabRef.current)
           const next = order + (g.dx < 0 ? 1 : -1)
           if (next < 0 || next >= tabOrder.length) return
@@ -175,35 +197,45 @@ export default memo(() => {
     []
   )
 
+  const renderTab = (tab: (typeof tabs)[number]) => {
+    const active = tab.key === activeTab
+    return (
+      <TouchableOpacity
+        key={tab.key}
+        activeOpacity={0.7}
+        onPress={tab.onPress}
+        accessibilityRole="button"
+        accessibilityLabel={tab.label}
+        style={styles.tab}
+      >
+        <View style={styles.iconBox}>
+          <TabIcon icon={tab.icon} color={active ? accent : theme['c-font']} />
+        </View>
+        <Text
+          size={11}
+          color={active ? accent : theme['c-font']}
+          style={active ? styles.labelActive : null}
+        >
+          {tab.label}
+        </Text>
+      </TouchableOpacity>
+    )
+  }
+
   return (
     <View
       {...swipePan.panHandlers}
       style={[styles.bar, { backgroundColor: surface.surface, borderTopColor: surface.border }]}
     >
-      {tabs.map((tab) => {
-        const active = tab.key === activeTab
-        return (
-          <TouchableOpacity
-            key={tab.key}
-            activeOpacity={0.7}
-            onPress={tab.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={tab.label}
-            style={styles.tab}
-          >
-            <View style={styles.iconBox}>
-              {renderSidebarIcon(tab.icon, 20, active ? accent : theme['c-font'])}
-            </View>
-            <Text
-              size={11}
-              color={active ? accent : theme['c-font']}
-              style={active ? styles.labelActive : null}
-            >
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        )
-      })}
+      <View style={styles.group}>
+        {renderTab(tabs[0])}
+        {renderTab(tabs[1])}
+      </View>
+      <View style={styles.discSlot} />
+      <View style={styles.group}>
+        {renderTab(tabs[2])}
+        {renderTab(tabs[3])}
+      </View>
       <DiscPlayerButton />
     </View>
   )
@@ -220,6 +252,14 @@ const styles = createStyle({
     alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     zIndex: 1300,
+  },
+  group: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  discSlot: {
+    width: DISC_SLOT,
   },
   tab: {
     flex: 1,

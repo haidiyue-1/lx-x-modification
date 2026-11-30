@@ -120,10 +120,13 @@ export default ({ componentId }: Props) => {
     [playerHiddenAnim, playerOutDistance]
   )
 
-  // Portrait now uses the vinyl button lifted above the bottom tab bar, so the
-  // floating/fixed mini player is gone there. Landscape keeps the original bar.
-  const floatingPlayerBar =
-    isHorizontalMode || playerBarInContentColumn || isFixedBottomPlayer ? null : (
+  // Portrait uses the vinyl button lifted above the bottom tab bar, so NO mini
+  // player is rendered there. The previous guard `isHorizontalMode || ...` left
+  // the floating bar alive whenever the user picked the floating-player style
+  // in portrait (all three flags false), which is why the old bar still showed.
+  // Landscape keeps the original bar.
+  const floatingPlayerBar = !isHorizontalMode ? null : (
+    playerBarInContentColumn || isFixedBottomPlayer ? null : (
       <Animated.View
         pointerEvents="box-none"
         renderToHardwareTextureAndroid={playerAnimating}
@@ -132,6 +135,7 @@ export default ({ componentId }: Props) => {
         <PlayerBar componentId={componentId} isHome />
       </Animated.View>
     )
+  )
   const fixedPlayerBar =
     !isHorizontalMode
       ? null
@@ -199,6 +203,14 @@ export default ({ componentId }: Props) => {
             lastBackPressed.current ? `${Date.now() - lastBackPressed.current}ms` : '无'
           }`
         )
+      }
+
+      // The search page is a full-screen overlay owned by Main. If it is open,
+      // yield so Main's handler can close it; otherwise this handler would run
+      // its double-press-to-exit branch and quit the app.
+      if ((global as any).__homeSearchOpen) {
+        log('搜索覆盖层打开 → 让位给 Main → 返回 false')
+        return false
       }
 
       if (!isHomeOnTop()) {

@@ -3,13 +3,14 @@ import { ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } f
 
 import Text from '@/components/common/Text'
 import StatusBar from '@/components/common/StatusBar'
+import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { useTheme, useSurface } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import commonState from '@/store/common/state'
 import { navigations } from '@/navigation'
 import { openToolPage } from '@/core/toolOverlay'
 import { useBottomPlayerSafePadding } from '@/hooks/useBottomPlayerSafePadding'
-import { renderSidebarIcon } from '../sidebarIcon'
 import LocalMusic from '@/screens/Home/Views/LocalMusic'
 import OnlineDrive from '@/screens/Home/Views/OnlineDrive'
 import PageTopBar from './PageTopBar'
@@ -19,6 +20,18 @@ const handleVisualizer = () => {
   const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
   if (componentId) navigations.pushVisualizerScreen(componentId)
 }
+
+const TOOL_ICON_SIZE = 20
+
+// The sidebar helper applies per-glyph optical scaling, which made the four
+// tools rows look different sizes. Use one fixed raw size for all of them.
+const ToolRowIcon = memo(({ icon, color }: { icon: string; color: string }) =>
+  icon.startsWith('svg:') ? (
+    <SvgIcon name={icon.slice(4)} rawSize={TOOL_ICON_SIZE} color={color} />
+  ) : (
+    <Icon name={icon} rawSize={TOOL_ICON_SIZE} color={color} />
+  )
+)
 
 /**
  * Landing page for the "tools" bottom tab. A 3-page horizontal pager:
@@ -75,7 +88,9 @@ export default memo(() => {
                   onPress={row.onPress}
                   style={styles.row}
                 >
-                  <View style={styles.iconBox}>{renderSidebarIcon(row.icon, 20, theme['c-font'])}</View>
+                  <View style={styles.iconBox}>
+                    <ToolRowIcon icon={row.icon} color={theme['c-font']} />
+                  </View>
                   <Text size={14} style={styles.rowLabel} color={theme['c-font']}>
                     {row.label}
                   </Text>
@@ -89,7 +104,7 @@ export default memo(() => {
         </View>
         <View style={{ width: windowWidth, flex: 1 }}>
           <StatusBar />
-          <PageTopBar title={t('nav_onedrive')} />
+          <PageTopBar title={t('nav_drive')} />
           <OnlineDrive />
         </View>
       </ScrollView>
