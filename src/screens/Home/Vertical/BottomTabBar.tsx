@@ -41,7 +41,7 @@ const SPIN_DURATION = 20000
 // The vinyl button sits in a dedicated slot between the two tab groups, so it
 // never overlaps a tab label.
 const DISC_SLOT = 76
-const TAB_ICON_SIZE = 22
+const TAB_ICON_SIZE = 20
 
 /**
  * One fixed raw size for every tab icon. The sidebar helper applies per-glyph
@@ -209,11 +209,11 @@ export default memo(() => {
         style={styles.tab}
       >
         <View style={styles.iconBox}>
-          <TabIcon icon={tab.icon} color={active ? accent : theme['c-font']} />
+          <TabIcon icon={tab.icon} color={active ? accent : theme['c-font-label']} />
         </View>
         <Text
-          size={11}
-          color={active ? accent : theme['c-font']}
+          size={10}
+          color={active ? accent : theme['c-font-label']}
           style={active ? styles.labelActive : null}
         >
           {tab.label}

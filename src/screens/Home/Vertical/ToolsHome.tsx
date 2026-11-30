@@ -1,11 +1,11 @@
 import { memo, useRef } from 'react'
 import {
-  PanResponder,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
   useWindowDimensions,
+  type GestureResponderEvent,
 } from 'react-native'
 
 import Text from '@/components/common/Text'
@@ -75,27 +75,31 @@ export default memo(() => {
     if (!handled) setNavActiveId('nav_my_playlist' as any)
   }
 
-  // Capture the horizontal swipe on the pager edges before the inner ScrollView
-  // consumes it. Only claim the gesture where the pager has nothing left to show
-  // (page 0 going back / last page going forward), so the inner pager keeps
-  // working for every other swipe.
-  const edgePan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_e, g) => {
-        if (Math.abs(g.dx) < 30 || Math.abs(g.dx) <= Math.abs(g.dy) * 1.5) return false
-        const idx = pageIndexRef.current
-        if (idx === 0 && g.dx > 0) return true
-        if (idx === LAST_PAGE && g.dx < 0) return true
-        return false
-      },
-      onPanResponderRelease: (_e, g) => {
-        if (Math.abs(g.dx) < 30 || Math.abs(g.dx) <= Math.abs(g.dy) * 1.5) return
-        const idx = pageIndexRef.current
-        if (idx === 0 && g.dx > 0) goMainTab('mine')
-        else if (idx === LAST_PAGE && g.dx < 0) goMainTab('setting')
-      },
-    })
-  ).current
+  /*
+    The pager is a native horizontal ScrollView, so a JS PanResponder cannot
+    steal its gesture -- that is why the v3 edge-swipe never fired. Plain touch
+    events still bubble from the native pager even when the pager consumed the
+    scroll, so track the start point here and decide on release. On the two edge
+    pages a swipe outward switches to the neighbouring main tab; every other
+    swipe is left to the pager.
+  */
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+
+  const onPagerTouchStart = (e: GestureResponderEvent) => {
+    touchStartRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }
+  }
+
+  const onPagerTouchEnd = (e: GestureResponderEvent) => {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    if (!start) return
+    const dx = e.nativeEvent.pageX - start.x
+    const dy = e.nativeEvent.pageY - start.y
+    if (Math.abs(dx) < 30 || Math.abs(dx) <= Math.abs(dy) * 1.5) return
+    const idx = pageIndexRef.current
+    if (idx === 0 && dx > 0) goMainTab('mine')
+    else if (idx === LAST_PAGE && dx < 0) goMainTab('setting')
+  }
 
   const rows = [
     {
@@ -121,13 +125,15 @@ export default memo(() => {
   ]
 
   return (
-    <View style={[styles.root, { backgroundColor: theme['c-page-base'] }]} {...edgePan.panHandlers}>
+    <View style={[styles.root, { backgroundColor: theme['c-page-base'] }]}>
       <ScrollView
         ref={pagerRef}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         style={styles.pager}
+        onTouchStart={onPagerTouchStart}
+        onTouchEnd={onPagerTouchEnd}
         onMomentumScrollEnd={(e) => {
           pageIndexRef.current = Math.round(e.nativeEvent.contentOffset.x / windowWidth)
         }}

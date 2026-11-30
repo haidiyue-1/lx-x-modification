@@ -247,7 +247,12 @@ export default memo(({ variant = 'overlay' }: { variant?: 'overlay' | 'pane' }) 
     PanResponder.create({
       onStartShouldSetPanResponder: (evt) => evt.nativeEvent.pageX <= EDGE_WIDTH,
       onMoveShouldSetPanResponder: (_evt, g) =>
-        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+        // Only claim the gesture when it STARTED at the screen edge. Without
+        // the x0 check any horizontal swipe inside the tools pager was stolen
+        // by this close-swipe handler, so the pager never saw it.
+        g.x0 <= EDGE_WIDTH &&
+        Math.abs(g.dx) > 8 &&
+        Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderMove: (_evt, g) => {
         translateX.value = Math.max(0, g.dx)
       },
