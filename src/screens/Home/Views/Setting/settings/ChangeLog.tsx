@@ -24,7 +24,7 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
-    version: '26.11.30（完整更新）',
+    version: '26.12.01（完整更新）',
     subtitle: '相对原版 26.11.28 的全部改动',
     sections: [
       {
