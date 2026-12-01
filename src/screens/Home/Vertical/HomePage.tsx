@@ -184,8 +184,8 @@ const S = StyleSheet.create({
   },
   heroTitle: {
     fontWeight: '600',
-    lineHeight: 20,
-    marginTop: 4,
+    lineHeight: 26,
+    marginTop: 6,
   },
   heroActionRow: {
     flexDirection: 'row',
@@ -1302,7 +1302,7 @@ const HomePage = ({
           },
         ]}
       >
-        <Text size={18} color={theme['c-primary-font']} style={S.boardIndex}>
+        <Text size={18} color={theme['c-font-label']} style={S.boardIndex}>
           {String(index + 1).padStart(2, '0')}
         </Text>
         <View style={S.boardMeta}>
@@ -1475,7 +1475,7 @@ const HomePage = ({
   const renderRecBar = useCallback(
     () => (
       <View style={[S.recBar, S.sectionHeader]}>
-        <Text size={FONT.sectionTitle} color={theme['c-primary-font']} numberOfLines={1}>
+        <Text size={FONT.sectionTitle} color={theme['c-font']} numberOfLines={1}>
           {t('my_page_card_daily')}
         </Text>
         <View style={{ flex: 1 }} />
@@ -1524,14 +1524,14 @@ const HomePage = ({
                 <Cover url={p.img} w={92} h={92} radius={10} />
                 <View style={S.heroMeta}>
                   <View style={S.heroTopRow}>
-                    <Text size={11} color={theme['c-primary-font']} style={S.heroEyebrow}>
+                    <Text size={11} color={theme['c-font-label']} style={S.heroEyebrow}>
                       编辑精选
                     </Text>
                     <Text size={11} color={theme['c-font-label']}>
                       {countText}
                     </Text>
                   </View>
-                  <Text size={15} color={theme['c-font']} numberOfLines={2} style={S.heroTitle}>
+                  <Text size={20} color={theme['c-font']} numberOfLines={2} style={S.heroTitle}>
                     {cleanTitle}
                   </Text>
                   <View style={S.heroActionRow}>
@@ -1567,7 +1567,6 @@ const HomePage = ({
                   title={t('home_section_recommend_playlists')}
                   actionLabel={onOpenBoards ? t('home_more_playlists') : undefined}
                   onPressAction={onOpenBoards ? () => onOpenBoards('playlists') : undefined}
-                  trailing={!onOpenBoards ? `${item.items.length} 张` : undefined}
                   style={S.sectionHeader}
                 />
                 <HorizontalRow
@@ -1585,7 +1584,6 @@ const HomePage = ({
                   title={t('home_section_recommend_boards')}
                   actionLabel={onOpenBoards ? t('leaderboard_page_more') : undefined}
                   onPressAction={onOpenBoards ? () => onOpenBoards('boards') : undefined}
-                  trailing={!onOpenBoards ? `${Math.min(item.items.length, BOARD_ROW_LIMIT)} 榜` : undefined}
                   style={S.sectionHeader}
                 />
                 <HorizontalRow

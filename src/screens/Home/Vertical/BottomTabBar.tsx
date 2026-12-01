@@ -247,7 +247,7 @@ export default memo(() => {
     []
   )
 
-  const accent = theme['c-primary-font']
+  const accent = theme['c-font']
 
   const tabs: { key: TabKey; icon: string; label: string; onPress: () => void }[] = [
     {
@@ -391,7 +391,7 @@ const styles = createStyle({
   discButton: {
     position: 'absolute',
     left: '50%',
-    bottom: 9,
+    bottom: 4,
     marginLeft: -(DISC_SIZE / 2),
     width: DISC_SIZE,
     height: DISC_SIZE,

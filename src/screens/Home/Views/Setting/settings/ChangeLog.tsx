@@ -271,6 +271,8 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       },
     ],
   },
+]
+
 export const LATEST_CHANGE_LOG_VERSION = CHANGE_LOG[0]?.version ?? ''
 
 /** 更新日志正文（不带滚动，设置页的二级页面里由外层页面负责滚动） */

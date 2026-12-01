@@ -25,7 +25,7 @@ export const RADIUS = {
 } as const
 
 export const FONT = {
-  sectionTitle: 18,
+  sectionTitle: 16,
   sectionAction: 12,
   cardTitle: 13,
   cardSubtitle: 11,

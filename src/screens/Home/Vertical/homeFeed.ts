@@ -540,14 +540,23 @@ const fetchBoards = async (source: FeedSource): Promise<BoardCard[]> => {
 const NEW_SONG_BOARD_ID: Partial<Record<FeedSource, string>> = { kw: '17', mg: '27553319' }
 const fetchNewSongs = async (source: FeedSource): Promise<OnlineSong[]> => {
   if (source === 'kg') {
-    return warnIfEmpty(
+    // The kg new-song endpoint (gateway.kugou.com newsong_publish) is flaky and
+    // often throws after 3 retries, which used to render a dead "加载失败" row.
+    // Fall back to the 华语新歌榜 leaderboard board (same robust path mg/kw use).
+    const fromDaily = await settle(
       'kg newSongs',
+      async () => asSongList(await kgDailyRec.getNewSongs()),
+      [] as OnlineSong[]
+    )
+    if (fromDaily.length) return warnIfEmpty('kg newSongs', fromDaily, '')
+    return warnIfEmpty(
+      'newSongBoard kg',
       await settle(
-        'kg newSongs',
-        async () => asSongList(await kgDailyRec.getNewSongs()),
+        'newSongBoard kg',
+        async () => ((await getListDetail('kg__31308', 1)).list ?? []).slice(0, 8),
         [] as OnlineSong[]
       ),
-      'kgDailyRec.getNewSongs 返回空'
+      'boardId=31308，getListDetail 返回空或抛错'
     )
   }
   if (source === 'kw' || source === 'mg') {

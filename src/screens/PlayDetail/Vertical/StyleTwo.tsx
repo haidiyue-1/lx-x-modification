@@ -53,7 +53,11 @@ const StyleTwoInfoPage = ({ componentId }: { componentId: string }) => {
   const musicInfo =
     rawMusicInfo && 'progress' in rawMusicInfo ? rawMusicInfo.metadata.musicInfo : rawMusicInfo
   const supported =
-    musicInfo?.source === 'wy' || musicInfo?.source === 'tx' || musicInfo?.source === 'kg'
+    musicInfo?.source === 'wy' ||
+    musicInfo?.source === 'tx' ||
+    musicInfo?.source === 'kg' ||
+    musicInfo?.source === 'mg' ||
+    musicInfo?.source === 'kw'
   const online = supported ? (musicInfo as LX.Music.MusicInfoOnline) : null
   const firstArtist = online?.artists?.[0]
   const artistKey = `${online?.source ?? ''}:${firstArtist?.id ?? ''}:${firstArtist?.mid ?? ''}:${online?.singer ?? ''}`
@@ -261,7 +265,11 @@ const VerticalStyleTwo = memo(({ componentId }: { componentId: string }) => {
   const musicInfo =
     rawMusicInfo && 'progress' in rawMusicInfo ? rawMusicInfo.metadata.musicInfo : rawMusicInfo
   const showInfoPage =
-    musicInfo?.source === 'wy' || musicInfo?.source === 'tx' || musicInfo?.source === 'kg'
+    musicInfo?.source === 'wy' ||
+    musicInfo?.source === 'tx' ||
+    musicInfo?.source === 'kg' ||
+    musicInfo?.source === 'mg' ||
+    musicInfo?.source === 'kw'
   const playerPageIndex = showInfoPage ? 1 : 0
   const lyricPageIndex = showInfoPage ? 2 : 1
   useEffect(() => {

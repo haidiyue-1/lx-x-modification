@@ -4,7 +4,7 @@ import { createContext, createElement, useContext, type ReactNode } from 'react'
  * Height reserved for the bottom tab bar. PlayerBar and the list safe-padding
  * hooks read this so the mini player sits above the tab bar instead of behind it.
  */
-export const BOTTOM_NAV_HEIGHT = 56
+export const BOTTOM_NAV_HEIGHT = 64
 
 const BottomNavHeightContext = createContext(0)
 
