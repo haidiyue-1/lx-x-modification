@@ -1298,7 +1298,7 @@ const HomePage = ({
           S.boardCard,
           {
             backgroundColor: surface.elevated,
-            borderColor: theme.isDark ? 'rgba(245,242,235,0.10)' : 'rgba(25,24,21,0.08)',
+            borderColor: theme['c-surface-border'],
           },
         ]}
       >
@@ -1508,7 +1508,7 @@ const HomePage = ({
             const p = item.item
             const cleanTitle = p.name.replace(/^【([^】]+)】\s*/, '$1 · ').replace(/[—\-–|]+\s*$/, '').trim()
             const countText = p.total ? t('my_page_count_tracks', { num: p.total }) : '精选曲目'
-            const borderCol = theme.isDark ? 'rgba(245,242,235,0.10)' : 'rgba(25,24,21,0.08)'
+            const borderCol = theme['c-surface-border']
             return (
               <TouchableOpacity
                 activeOpacity={0.82}
@@ -1535,9 +1535,9 @@ const HomePage = ({
                     {cleanTitle}
                   </Text>
                   <View style={S.heroActionRow}>
-                    <View style={[S.heroPlayPill, { backgroundColor: theme['c-font'] }]}>
-                      <Icon name="play" size={10} color={theme['c-main-background']} />
-                      <Text size={11} color={theme['c-main-background']} style={S.heroPlayLabel}>
+                    <View style={[S.heroPlayPill, { backgroundColor: theme['c-primary'] }]}>
+                      <Icon name="play" size={10} color={theme['c-on-primary']} />
+                      <Text size={11} color={theme['c-on-primary']} style={S.heroPlayLabel}>
                         收听歌单
                       </Text>
                     </View>
@@ -1782,9 +1782,7 @@ const HomePage = ({
                           S.chipActive,
                           {
                             backgroundColor: surface.elevated,
-                            borderColor: theme.isDark
-                              ? 'rgba(245,242,235,0.10)'
-                              : 'rgba(25,24,21,0.08)',
+                            borderColor: theme['c-surface-border'],
                           },
                         ]
                       : null,
@@ -1929,7 +1927,7 @@ const Cover = memo(
     useEffect(() => {
       setFailed(false)
     }, [url])
-    const borderColor = theme.isDark ? 'rgba(245,242,235,0.10)' : 'rgba(25,24,21,0.08)'
+    const borderColor = theme['c-surface-border']
     return (
       <View
         style={{
