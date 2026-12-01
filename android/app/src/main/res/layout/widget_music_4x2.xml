@@ -37,7 +37,7 @@
                 android:id="@+id/widget_song_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="LX-X Music"
+                android:text="ui-previewdsh"
                 android:textColor="#FFFFFF"
                 android:textSize="17sp"
                 android:textStyle="bold"
