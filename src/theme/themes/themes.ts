@@ -247,7 +247,7 @@ export default [
         "c-border-background": "#E1DACB",
         "c-surface": "#ECE7DD",
         "c-surface-elevated": "#FAF7F0",
-        "c-surface-border": "rgba(25,24,21,0.14)",
+        "c-surface-border": "rgba(25,24,21,0.08)",
         "bg-image": "",
         "bg-image-position": "center",
         "bg-image-size": "cover",

@@ -39,32 +39,17 @@ const normalizeFileUri = (uri: string): string => {
   return `file://${encoded}`
 }
 
+const EDITORIAL_FALLBACK = require('@/resources/images/editorial_fallback.jpg')
+
 const EmptyPic = memo(
   ({ style, nativeID }: { style: ImageProps['style']; nativeID: ImageProps['nativeID'] }) => {
-    const theme = useTheme()
-    const { onLayout, width } = useLayout()
-    const size = width * 0.36
-
     return (
-      <View
-        style={StyleSheet.compose(
-          {
-            ...styles.emptyPic,
-            backgroundColor: theme['c-primary-light-900-alpha-200'],
-            gap: size * 0.1,
-          },
-          style
-        )}
-        onLayout={onLayout}
+      <_Image
+        source={EDITORIAL_FALLBACK}
+        resizeMode="cover"
+        style={StyleSheet.compose({ width: '100%', height: '100%' }, style)}
         nativeID={nativeID}
-      >
-        <Text size={size} color={theme['c-primary-light-400-alpha-200']}>
-          L
-        </Text>
-        <Text size={size} color={theme['c-primary-light-400-alpha-200']} style={styles.text}>
-          X
-        </Text>
-      </View>
+      />
     )
   }
 )

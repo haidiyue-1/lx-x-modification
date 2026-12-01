@@ -12,11 +12,11 @@ import Animated, {
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
 import { Icon } from '@/components/common/Icon'
-import { SvgIcon } from '@/components/common/SvgIcon'
 import { useTheme, useSurface } from '@/store/theme/hook'
 import { useNavActiveId } from '@/store/common/hook'
-import { useIsPlay, usePlayerMusicInfo } from '@/store/player/hook'
+import { useIsPlay, usePlayerMusicInfo, useProgress } from '@/store/player/hook'
 import { useI18n } from '@/lang'
+import Svg, { Circle, Line, Path } from 'react-native-svg'
 import { setNavActiveId } from '@/core/common'
 import { closeToolPage, useToolPage } from '@/core/toolOverlay'
 import { BOTTOM_NAV_HEIGHT } from '@/context/BottomNavHeightContext'
@@ -35,8 +35,11 @@ const MINE_NAVS = [
   'nav_webdav',
 ]
 
-const DISC_SIZE = 58
+const DISC_SIZE = 56
 const DISC_COVER = 44
+const DISC_RING_STROKE = 2.2
+const DISC_RING_RADIUS = (DISC_SIZE - DISC_RING_STROKE) / 2
+const DISC_RING_CIRCUMFERENCE = 2 * Math.PI * DISC_RING_RADIUS
 const SPIN_DURATION = 20000
 // The vinyl button sits in a dedicated slot between the two tab groups, so it
 // never overlaps a tab label.
@@ -44,26 +47,87 @@ const DISC_SLOT = 76
 const TAB_ICON_SIZE = 20
 
 /**
- * One fixed raw size for every tab icon. The sidebar helper applies per-glyph
- * optical scaling, which made the four tools entries visibly different sizes;
- * the bottom bar deliberately uses a single size so the row reads evenly.
+ * Unified 24x24 1.75px-stroke tab icons so all four tabs share identical optical
+ * weight and editorial precision.
  */
-const TabIcon = ({ icon, color }: { icon: string; color: string }) =>
-  icon.startsWith('svg:') ? (
-    <SvgIcon name={icon.slice(4)} rawSize={TAB_ICON_SIZE} color={color} />
-  ) : (
-    <Icon name={icon} rawSize={TAB_ICON_SIZE} color={color} />
-  )
+const TabIcon = ({ tabKey, color, bg }: { tabKey: TabKey; color: string; bg: string }) => {
+  switch (tabKey) {
+    case 'home':
+      return (
+        <Svg width={TAB_ICON_SIZE} height={TAB_ICON_SIZE} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M3.75 10.5L12 3.75L20.25 10.5V19.25C20.25 19.8 19.8 20.25 19.25 20.25H14.75V14.5H9.25V20.25H4.75C4.2 20.25 3.75 19.8 3.75 19.25V10.5Z"
+            stroke={color}
+            strokeWidth={1.65}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      )
+    case 'mine':
+      return (
+        <Svg width={TAB_ICON_SIZE} height={TAB_ICON_SIZE} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M12 20C12 20 4.25 14.8 4.25 9.35C4.25 6.75 6.32 4.75 8.85 4.75C10.28 4.75 11.52 5.45 12 6.52C12.48 5.45 13.72 4.75 15.15 4.75C17.68 4.75 19.75 6.75 19.75 9.35C19.75 14.8 12 20 12 20Z"
+            stroke={color}
+            strokeWidth={1.65}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      )
+    case 'tools':
+      return (
+        <Svg width={TAB_ICON_SIZE} height={TAB_ICON_SIZE} viewBox="0 0 24 24" fill="none">
+          <Line
+            x1="4.5"
+            y1="8.5"
+            x2="19.5"
+            y2="8.5"
+            stroke={color}
+            strokeWidth={1.65}
+            strokeLinecap="round"
+          />
+          <Line
+            x1="4.5"
+            y1="15.5"
+            x2="19.5"
+            y2="15.5"
+            stroke={color}
+            strokeWidth={1.65}
+            strokeLinecap="round"
+          />
+          <Circle cx="9" cy="8.5" r="2.25" fill={bg} stroke={color} strokeWidth={1.65} />
+          <Circle cx="15" cy="15.5" r="2.25" fill={bg} stroke={color} strokeWidth={1.65} />
+        </Svg>
+      )
+    case 'setting':
+      return (
+        <Svg width={TAB_ICON_SIZE} height={TAB_ICON_SIZE} viewBox="0 0 24 24" fill="none">
+          <Circle cx="12" cy="12" r="3.2" stroke={color} strokeWidth={1.65} />
+          <Path
+            d="M12 3.75L14.2 5.1H16.8L18.1 7.35L20.4 8.65V11.25L21.5 12L20.4 12.75V15.35L18.1 16.65L16.8 18.9H14.2L12 20.25L9.8 18.9H7.2L5.9 16.65L3.6 15.35V12.75L2.5 12L3.6 11.25V8.65L5.9 7.35L7.2 5.1H9.8L12 3.75Z"
+            stroke={color}
+            strokeWidth={1.55}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      )
+  }
+}
 
 /**
- * Vinyl-style play button lifted above the middle of the bottom bar. Tapping it
- * opens the full-screen player, replacing the old floating mini player.
- * Cover art spins while playing and follows the app theme colour.
+ * Tactile vinyl dock button anchored in the center of the bottom bar.
+ * Shows live playback progress around the collar and a clean play cue when paused,
+ * opening the full-screen player on tap.
  */
 const DiscPlayerButton = memo(() => {
   const theme = useTheme()
+  const surface = useSurface()
   const musicInfo = usePlayerMusicInfo()
   const isPlay = useIsPlay()
+  const progress = useProgress(true)
   const spin = useSharedValue(0)
 
   useEffect(() => {
@@ -78,11 +142,14 @@ const DiscPlayerButton = memo(() => {
     transform: [{ rotate: `${spin.value * 360}deg` }],
   }))
 
+  const ratio =
+    progress.maxPlayTime > 0
+      ? Math.max(0, Math.min(1, progress.nowPlayTime / progress.maxPlayTime))
+      : 0
+  const strokeDashoffset = DISC_RING_CIRCUMFERENCE * (1 - ratio)
+
   const handlePress = useCallback(() => {
     const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
-    // usePlayerMusicInfo() returns the MusicInfo object itself: `id` lives on it
-    // directly. The old `musicInfo.musicInfo?.id` never matched, so the button
-    // silently returned and never opened the player.
     if (!componentId || !musicInfo.id) return
     navigations.pushPlayDetailScreen(componentId)
   }, [musicInfo.id])
@@ -99,17 +166,48 @@ const DiscPlayerButton = memo(() => {
         style={[
           styles.discRing,
           {
-            backgroundColor: theme['c-page-base'],
-            borderColor: theme['c-primary'],
-            shadowColor: theme['c-primary'],
+            backgroundColor: surface.elevated,
+            borderColor: surface.border,
           },
         ]}
       >
+        <Svg width={DISC_SIZE} height={DISC_SIZE} style={styles.discProgressSvg}>
+          <Circle
+            cx={DISC_SIZE / 2}
+            cy={DISC_SIZE / 2}
+            r={DISC_RING_RADIUS}
+            stroke={surface.border}
+            strokeWidth={DISC_RING_STROKE}
+            fill="none"
+          />
+          {ratio > 0 ? (
+            <Circle
+              cx={DISC_SIZE / 2}
+              cy={DISC_SIZE / 2}
+              r={DISC_RING_RADIUS}
+              stroke={theme['c-primary']}
+              strokeWidth={DISC_RING_STROKE}
+              strokeDasharray={`${DISC_RING_CIRCUMFERENCE}`}
+              strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round"
+              fill="none"
+              transform={`rotate(-90 ${DISC_SIZE / 2} ${DISC_SIZE / 2})`}
+            />
+          ) : null}
+        </Svg>
         <Animated.View style={[styles.discSpin, spinStyle]}>
           <Image url={musicInfo.pic} style={styles.discCover} />
           <View style={styles.discGroove} />
         </Animated.View>
-        <View style={[styles.discHole, { backgroundColor: theme['c-primary'] }]} />
+        {isPlay ? (
+          <View style={styles.discSpindle}>
+            <View style={styles.discSpindlePin} />
+          </View>
+        ) : (
+          <View style={[styles.discPlayBadge, { backgroundColor: theme['c-font'] }]}>
+            <Icon name="play" rawSize={10} color={theme['c-main-background']} style={styles.discPlayGlyph} />
+          </View>
+        )}
       </View>
     </TouchableOpacity>
   )
@@ -200,6 +298,8 @@ export default memo(() => {
     []
   )
 
+  const barBg = surface.glass ? surface.surface : surface.elevated
+
   const renderTab = (tab: (typeof tabs)[number]) => {
     const active = tab.key === activeTab
     return (
@@ -212,15 +312,12 @@ export default memo(() => {
         style={styles.tab}
       >
         <View style={styles.iconBox}>
-          <TabIcon icon={tab.icon} color={active ? accent : theme['c-font-label']} />
-          {active ? (
-            <View style={[styles.activeDot, { backgroundColor: accent }]} />
-          ) : null}
+          <TabIcon tabKey={tab.key} color={active ? accent : theme['c-font-label']} bg={barBg} />
         </View>
         <Text
           size={10}
           color={active ? accent : theme['c-font-label']}
-          style={active ? styles.labelActive : null}
+          style={active ? styles.labelActive : styles.label}
         >
           {tab.label}
         </Text>
@@ -231,7 +328,7 @@ export default memo(() => {
   return (
     <View
       {...swipePan.panHandlers}
-      style={[styles.bar, { backgroundColor: surface.surface, borderTopColor: surface.border }]}
+      style={[styles.bar, { backgroundColor: barBg, borderTopColor: surface.border }]}
     >
       <View style={styles.group}>
         {renderTab(tabs[0])}
@@ -275,24 +372,21 @@ const styles = createStyle({
   },
   iconBox: {
     width: 44,
-    height: 30,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  activeDot: {
-    position: 'absolute',
-    bottom: -1,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+  label: {
+    marginTop: 2,
   },
   labelActive: {
+    marginTop: 2,
     fontWeight: '600',
   },
   discButton: {
     position: 'absolute',
     left: '50%',
-    bottom: 8,
+    bottom: 9,
     marginLeft: -(DISC_SIZE / 2),
     width: DISC_SIZE,
     height: DISC_SIZE,
@@ -303,13 +397,14 @@ const styles = createStyle({
     width: DISC_SIZE,
     height: DISC_SIZE,
     borderRadius: DISC_SIZE / 2,
-    borderWidth: 2,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 8,
+  },
+  discProgressSvg: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
   },
   discSpin: {
     width: DISC_COVER,
@@ -326,18 +421,38 @@ const styles = createStyle({
   },
   discGroove: {
     position: 'absolute',
-    left: 3,
-    top: 3,
-    right: 3,
-    bottom: 3,
-    borderRadius: (DISC_COVER - 6) / 2,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.10)',
+    left: 2,
+    top: 2,
+    right: 2,
+    bottom: 2,
+    borderRadius: (DISC_COVER - 4) / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(25,24,21,0.18)',
   },
-  discHole: {
+  discSpindle: {
     position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    backgroundColor: 'rgba(250,247,240,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  discSpindlePin: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#191815',
+  },
+  discPlayBadge: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  discPlayGlyph: {
+    marginLeft: 1.5,
   },
 })
