@@ -343,7 +343,10 @@ const Main = () => {
 
   const visibleNavs = useMemo(() => {
     // The bottom bar is now one unified horizontal pager:
-    // 首页 → 榜单 → 我的 → 工具 → 本地音乐 → 云盘 → 设置.
+    // 首页 → 榜单 → 我的 → 本地音乐 → 云盘 → 工具 → 设置.
+    // 本地音乐 / 云盘 belong to the "我的" group (the bottom bar already highlights
+    // the 我的 tab on those pages), so they sit right after 我的 and before 工具;
+    // 我的 stays the anchor tab of that group.
     // Tools/setting used to be overlays with their own gesture system, which is
     // why swiping could never cross between the tab groups. They are real pager
     // pages now; only the sub-tool pages (xiaoai/download/plugin/theme) stay
@@ -353,9 +356,9 @@ const Main = () => {
       'nav_top',
       'nav_plaza_songlist',
       'nav_my_playlist',
-      'nav_tools',
       'nav_local_music',
       'nav_onedrive',
+      'nav_tools',
       'nav_setting',
     ]
     const overlayOnlyTools: ReadonlyArray<string> = [
