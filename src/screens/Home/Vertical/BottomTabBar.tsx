@@ -197,15 +197,20 @@ const DiscPlayerButton = memo(() => {
         </Svg>
         <Animated.View style={[styles.discSpin, spinStyle]}>
           <Image url={musicInfo.pic} style={styles.discCover} />
-          <View style={styles.discGroove} />
+          <View style={[styles.discGroove, { borderColor: theme['c-surface-border'] }]} />
         </Animated.View>
         {isPlay ? (
-          <View style={styles.discSpindle}>
-            <View style={styles.discSpindlePin} />
+          <View
+            style={[
+              styles.discSpindle,
+              { backgroundColor: theme['c-primary'], borderColor: theme['c-on-primary'] },
+            ]}
+          >
+            <View style={[styles.discSpindlePin, { backgroundColor: theme['c-on-primary'] }]} />
           </View>
         ) : (
-          <View style={[styles.discPlayBadge, { backgroundColor: theme['c-font'] }]}>
-            <Icon name="play" rawSize={10} color={theme['c-main-background']} style={styles.discPlayGlyph} />
+          <View style={[styles.discPlayBadge, { backgroundColor: theme['c-primary'] }]}>
+            <Icon name="play" rawSize={10} color={theme['c-on-primary']} style={styles.discPlayGlyph} />
           </View>
         )}
       </View>
@@ -434,7 +439,7 @@ const styles = createStyle({
     width: 11,
     height: 11,
     borderRadius: 5.5,
-    backgroundColor: 'rgba(250,247,240,0.92)',
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -442,7 +447,6 @@ const styles = createStyle({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#191815',
   },
   discPlayBadge: {
     position: 'absolute',
