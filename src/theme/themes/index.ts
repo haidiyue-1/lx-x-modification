@@ -32,6 +32,7 @@ const fixThemeColorFormat = (theme: LX.Theme): LX.Theme => {
 }
 
 export const BG_IMAGES = {
+  'abyss.png': require('./images/abyss.png') as ImageSourcePropType,
   'china_ink.jpg': require('./images/china_ink.jpg') as ImageSourcePropType,
   'jqbg.jpg': require('./images/jqbg.jpg') as ImageSourcePropType,
   'landingMoon.png': require('./images/landingMoon2.png') as ImageSourcePropType,

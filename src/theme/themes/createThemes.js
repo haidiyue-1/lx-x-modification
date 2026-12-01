@@ -1,4 +1,4 @@
-﻿const fs = require('fs')
+const fs = require('fs')
 const path = require('path')
 const { createThemeColors } = require('./utils')
 
@@ -16,7 +16,7 @@ const defaultThemes = [
       'c-border-background': '#E1DACB',
       'c-surface': '#ECE7DD',
       'c-surface-elevated': '#FAF7F0',
-      'c-surface-border': 'rgba(25,24,21,0.14)',
+      'c-surface-border': 'rgba(25,24,21,0.08)',
       'bg-image': '',
       'bg-image-position': 'center',
       'bg-image-size': 'cover',
@@ -272,6 +272,36 @@ const defaultThemes = [
       'c-badge-primary': 'var(c-primary-dark-200)',
       'c-badge-secondary': 'var(c-primary)',
       'c-liked': '#ef4444',
+    },
+  },
+  {
+    id: 'abyss',
+    name: '深海荧光',
+    isDark: true,
+    config: {
+      primary: 'rgb(82, 234, 115)',
+      font: 'rgb(238, 248, 242)',
+      'c-app-background': 'rgba(0, 0, 0, 0)',
+      'c-main-background': 'rgba(5, 30, 38, 0.55)',
+      'c-content-background': 'rgba(6, 34, 42, 0.5)',
+      'c-border-background': 'rgba(82, 234, 115, 0.16)',
+      'c-surface': 'rgba(12, 48, 56, 0.66)',
+      'c-surface-elevated': 'rgba(17, 60, 68, 0.82)',
+      'c-surface-border': 'rgba(82, 234, 115, 0.2)',
+      'bg-image': 'abyss.png',
+      'bg-image-position': 'center',
+      'bg-image-size': 'cover',
+
+      'c-badge-primary': '#52EA73',
+      'c-badge-secondary': '#FD5AF6',
+      'c-liked': '#FD5AF6',
+
+      'c-app-bar': 'rgba(5, 26, 33, 0.9)',
+      'c-app-bar-font': '#EEF8F2',
+      'c-music-bar': 'rgba(13, 52, 60, 0.92)',
+      'c-music-bar-font': '#EEF8F2',
+      'c-backdrop': '#042029',
+      'c-input-background': 'rgba(13, 52, 60, 0.8)',
     },
   },
   {

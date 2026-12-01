@@ -1,10 +1,10 @@
 import { memo } from 'react'
-import { TouchableOpacity, View } from 'react-native'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
-import { useTheme } from '@/store/theme/hook'
+import { useSurface, useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
-import { FONT } from '@/theme/sectionMetrics'
+import { FONT, RADIUS } from '@/theme/sectionMetrics'
 
 export default memo(
   ({
@@ -22,28 +22,26 @@ export default memo(
     onPress: () => void
   }) => {
     const theme = useTheme()
+    const surface = useSurface()
+    const coverBorder = theme.isDark ? 'rgba(245,242,235,0.10)' : 'rgba(25,24,21,0.08)'
     return (
       <TouchableOpacity activeOpacity={0.78} onPress={onPress} style={{ width }}>
         <View
           style={[
             styles.cardCover,
-            { width, height: width, backgroundColor: theme['c-primary-light-700-alpha-500'] },
+            {
+              width,
+              height: width,
+              backgroundColor: surface.surface,
+              borderColor: coverBorder,
+            },
           ]}
         >
           {cover ? (
             <Image url={cover} style={{ width: '100%', height: '100%' }} />
           ) : (
-            <Text size={16} color={theme['c-primary-font-active']}>
-              {name.slice(0, 2)}
-            </Text>
+            <Image url={undefined} style={{ width: '100%', height: '100%' }} />
           )}
-          {playCount ? (
-            <View style={styles.playCountBadge}>
-              <Text size={11} color="#FFFFFF" numberOfLines={1}>
-                {playCount}
-              </Text>
-            </View>
-          ) : null}
         </View>
         <Text
           size={FONT.cardTitle}
@@ -53,6 +51,16 @@ export default memo(
         >
           {name}
         </Text>
+        {playCount ? (
+          <Text
+            size={FONT.cardSubtitle}
+            color={theme['c-font-label']}
+            numberOfLines={1}
+            style={styles.cardMeta}
+          >
+            {playCount}
+          </Text>
+        ) : null}
       </TouchableOpacity>
     )
   }
@@ -60,21 +68,18 @@ export default memo(
 
 const styles = createStyle({
   cardCover: {
-    borderRadius: 12,
+    borderRadius: RADIUS.playlistCard,
+    borderWidth: 1,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardName: {
-    marginTop: 6,
+    marginTop: 7,
+    lineHeight: 17,
+    fontWeight: '500',
   },
-  playCountBadge: {
-    position: 'absolute',
-    right: 6,
-    bottom: 6,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+  cardMeta: {
+    marginTop: 2,
   },
 })

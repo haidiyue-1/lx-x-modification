@@ -20,16 +20,21 @@ export default memo(({ title, subtitle, actionLabel, onPressAction, trailing, st
   const theme = useTheme()
 
   const action = actionLabel ? (
-    <>
-      <Text size={FONT.sectionAction} color={theme['c-primary-font']} numberOfLines={1}>
+    <View style={styles.actionWrap}>
+      <Text size={FONT.sectionAction} color={theme['c-font-label']} numberOfLines={1}>
         {actionLabel}
       </Text>
-      <Icon name="chevron-right" size={FONT.sectionAction} color={theme['c-primary-font']} />
-    </>
+      <Icon
+        name="chevron-right"
+        size={FONT.sectionAction}
+        color={theme['c-font-label']}
+        style={styles.actionIcon}
+      />
+    </View>
   ) : trailing ? (
     <Text
       size={FONT.sectionAction}
-      color={theme['c-primary-font']}
+      color={theme['c-font-label']}
       numberOfLines={1}
       style={styles.trailing}
     >
@@ -39,13 +44,18 @@ export default memo(({ title, subtitle, actionLabel, onPressAction, trailing, st
 
   const content = (
     <>
-      <Text size={FONT.sectionTitle} color={theme['c-primary-font']} numberOfLines={1}>
+      <Text
+        size={FONT.sectionTitle}
+        color={theme['c-font']}
+        numberOfLines={1}
+        style={styles.title}
+      >
         {title}
       </Text>
       {subtitle ? (
         <Text
           size={FONT.sectionAction}
-          color={theme['c-primary-font']}
+          color={theme['c-font-label']}
           numberOfLines={1}
           style={styles.subtitle}
         >
@@ -71,15 +81,26 @@ export default memo(({ title, subtitle, actionLabel, onPressAction, trailing, st
 const styles = createStyle({
   container: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     marginBottom: PAGE.sectionTitleGap,
+  },
+  title: {
+    fontWeight: '600',
+    letterSpacing: -0.3,
   },
   subtitle: {
     marginLeft: 8,
-    opacity: 0.6,
+    opacity: 0.75,
+  },
+  actionWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  actionIcon: {
+    marginLeft: 2,
   },
   trailing: {
-    opacity: 0.6,
+    opacity: 0.75,
   },
   spacer: {
     flex: 1,

@@ -128,39 +128,120 @@ const S = StyleSheet.create({
     alignItems: 'center',
     marginHorizontal: scaleSizeW(PAGE.paddingH),
     marginTop: 6,
-    paddingHorizontal: scaleSizeW(14),
-    height: 40,
-    borderRadius: 20,
+    paddingHorizontal: scaleSizeW(12),
+    height: 38,
+    borderRadius: 10,
   },
   searchEntryText: { flex: 1, marginLeft: 8 },
-  chipsWrap: { paddingTop: 6, paddingBottom: 4, alignItems: 'center' },
+  chipsWrap: {
+    paddingTop: 6,
+    paddingBottom: 4,
+    paddingHorizontal: scaleSizeW(PAGE.paddingH),
+  },
   chipsPill: {
     flexDirection: 'row',
     alignItems: 'center',
-
-    borderRadius: 999,
+    borderRadius: 10,
     padding: 3,
     overflow: 'hidden',
   },
   chip: {
-    height: 34,
-    borderRadius: 999,
-    paddingHorizontal: 14,
+    flex: 1,
+    height: 30,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  chipActive: {
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  chipTextActive: {
+    fontWeight: '600',
+  },
+  heroCard: {
+    marginHorizontal: scaleSizeW(PAGE.paddingH),
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  heroMeta: {
+    flex: 1,
+    minWidth: 0,
+    marginLeft: 13,
+    justifyContent: 'space-between',
+    minHeight: 92,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroEyebrow: {
+    fontWeight: '600',
+    letterSpacing: 0.4,
+  },
+  heroTitle: {
+    fontWeight: '600',
+    lineHeight: 20,
+    marginTop: 4,
+  },
+  heroActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  heroPlayPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  heroPlayLabel: {
+    marginLeft: 5,
+    fontWeight: '600',
+  },
+  heroSourceTag: {
+    marginLeft: 10,
+  },
+  boardCard: {
+    width: 158,
+    height: 68,
+    borderRadius: RADIUS.boardCard,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  boardIndex: {
+    fontWeight: '600',
+    width: 28,
+    letterSpacing: -0.3,
+  },
+  boardMeta: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 6,
+  },
+  boardTitle: {
+    fontWeight: '600',
+    letterSpacing: -0.2,
+  },
+  boardSub: {
+    marginTop: 2,
   },
   itemColumn: { justifyContent: 'flex-start' },
   skeletonRow: { flexDirection: 'row', paddingHorizontal: scaleSizeW(PAGE.paddingH) },
   nameText: {
-    marginTop: 6,
-    textShadowColor: 'rgba(0,0,0,0.45)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    marginTop: 7,
+    lineHeight: 17,
+    fontWeight: '500',
   },
   nameTextSub: {
-    textShadowColor: 'rgba(0,0,0,0.45)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    marginTop: 2,
   },
   featureCard: { overflow: 'hidden', justifyContent: 'space-between' },
   featureCover: { ...StyleSheet.absoluteFillObject },
@@ -271,6 +352,7 @@ type Props = {
 
 type Section =
   | { key: 'recBar' }
+  | { key: 'heroPlaylist'; item: ListInfoItem }
   | { key: 'feature'; cards: FeatureCard[] }
   | { key: 'playlists'; items: ListInfoItem[] }
   | { key: 'boards'; items: BoardCard[] }
@@ -770,14 +852,25 @@ const HomePage = ({
     const list: Section[] = []
     const failed = (block: FeedBlock) => !showSkeleton && feed.failures?.[block] === true
     const blockError = (block: FeedBlock) => list.push({ key: 'blockError', block })
-    if (feed.source === 'wy') list.push({ key: 'recBar' })
+    if (feed.source === 'wy' && (feed.featureCards.length > 0 || showSkeleton)) {
+      list.push({ key: 'recBar' })
+    }
+    const hasFeatureBlock =
+      RICH_SOURCES.includes(feed.source) &&
+      (feed.featureCards.length > 0 || showSkeleton || failed('feature'))
     if (RICH_SOURCES.includes(feed.source)) {
       if (feed.featureCards.length) list.push({ key: 'feature', cards: feed.featureCards })
       else if (showSkeleton) list.push({ key: 'skeleton', kind: 'feature' })
       else if (failed('feature')) blockError('feature')
     }
-    if (feed.playlists.length) list.push({ key: 'playlists', items: feed.playlists })
-    else if (showSkeleton) list.push({ key: 'skeleton', kind: 'square' })
+    if (feed.playlists.length) {
+      if (!hasFeatureBlock && feed.playlists.length > 1) {
+        list.push({ key: 'heroPlaylist', item: feed.playlists[0] })
+        list.push({ key: 'playlists', items: feed.playlists.slice(1) })
+      } else {
+        list.push({ key: 'playlists', items: feed.playlists })
+      }
+    } else if (showSkeleton) list.push({ key: 'skeleton', kind: 'square' })
     else if (failed('playlists')) blockError('playlists')
     if (feed.boards.length) list.push({ key: 'boards', items: feed.boards })
     else if (failed('boards')) blockError('boards')
@@ -933,12 +1026,17 @@ const HomePage = ({
           <Text
             style={S.nameText}
             size={FONT.cardTitle}
-            color={theme['c-primary-font']}
+            color={theme['c-font']}
             numberOfLines={1}
           >
             {item.name}
           </Text>
-          <Text size={FONT.cardSubtitle} color={theme['c-primary-font']} numberOfLines={1}>
+          <Text
+            size={FONT.cardSubtitle}
+            color={theme['c-font-label']}
+            numberOfLines={1}
+            style={S.nameTextSub}
+          >
             {item.singer}
           </Text>
         </TouchableOpacity>
@@ -963,12 +1061,17 @@ const HomePage = ({
           <Text
             style={S.nameText}
             size={FONT.cardTitle}
-            color={theme['c-primary-font']}
+            color={theme['c-font']}
             numberOfLines={1}
           >
             {item.name}
           </Text>
-          <Text size={FONT.cardSubtitle} color={theme['c-primary-font']} numberOfLines={1}>
+          <Text
+            size={FONT.cardSubtitle}
+            color={theme['c-font-label']}
+            numberOfLines={1}
+            style={S.nameTextSub}
+          >
             {item.singer}
           </Text>
         </TouchableOpacity>
@@ -1181,11 +1284,39 @@ const HomePage = ({
     [t, openPlaylistTarget]
   )
 
+  const activeSourceLabel = useMemo(
+    () => sources.find((s) => s.id === feed.source)?.label ?? '',
+    [sources, feed.source]
+  )
+
   const renderBoard = useCallback(
-    ({ item: b }: { item: BoardCard }) => (
-      <GridCard name={b.name} cover={b.cover} width={PX.square} onPress={() => void openBoard(b)} />
+    ({ item: b, index }: { item: BoardCard; index: number }) => (
+      <TouchableOpacity
+        activeOpacity={0.78}
+        onPress={() => void openBoard(b)}
+        style={[
+          S.boardCard,
+          {
+            backgroundColor: surface.elevated,
+            borderColor: theme.isDark ? 'rgba(245,242,235,0.10)' : 'rgba(25,24,21,0.08)',
+          },
+        ]}
+      >
+        <Text size={18} color={theme['c-primary-font']} style={S.boardIndex}>
+          {String(index + 1).padStart(2, '0')}
+        </Text>
+        <View style={S.boardMeta}>
+          <Text size={15} color={theme['c-font']} numberOfLines={1} style={S.boardTitle}>
+            {b.name}
+          </Text>
+          <Text size={11} color={theme['c-font-label']} numberOfLines={1} style={S.boardSub}>
+            {activeSourceLabel} · 实时榜
+          </Text>
+        </View>
+        <Icon name="chevron-right" size={13} color={theme['c-font-label']} />
+      </TouchableOpacity>
     ),
-    [openBoard]
+    [activeSourceLabel, openBoard, surface.elevated, theme]
   )
 
   const renderAlbum = useCallback(
@@ -1199,14 +1330,14 @@ const HomePage = ({
         <Text
           style={S.nameText}
           size={FONT.cardTitle}
-          color={theme['c-primary-font']}
+          color={theme['c-font']}
           numberOfLines={1}
         >
           {a.name}
         </Text>
         <Text
           size={FONT.cardSubtitle}
-          color={theme['c-primary-font']}
+          color={theme['c-font-label']}
           numberOfLines={1}
           style={S.nameTextSub}
         >
@@ -1236,7 +1367,7 @@ const HomePage = ({
             <Text
               style={S.artistName}
               size={FONT.artistName}
-              color={theme['c-primary-font']}
+              color={theme['c-font']}
               numberOfLines={1}
             >
               {artist.name}
@@ -1259,12 +1390,17 @@ const HomePage = ({
         <Text
           style={S.nameText}
           size={FONT.cardTitle}
-          color={theme['c-primary-font']}
+          color={theme['c-font']}
           numberOfLines={1}
         >
           {m.name}
         </Text>
-        <Text size={FONT.cardSubtitle} color={theme['c-primary-font']} numberOfLines={1}>
+        <Text
+          size={FONT.cardSubtitle}
+          color={theme['c-font-label']}
+          numberOfLines={1}
+          style={S.nameTextSub}
+        >
           {m.artist}
         </Text>
       </TouchableOpacity>
@@ -1368,6 +1504,51 @@ const HomePage = ({
         switch (item.key) {
           case 'recBar':
             return renderRecBar()
+          case 'heroPlaylist': {
+            const p = item.item
+            const cleanTitle = p.name.replace(/^【([^】]+)】\s*/, '$1 · ').replace(/[—\-–|]+\s*$/, '').trim()
+            const countText = p.total ? t('my_page_count_tracks', { num: p.total }) : '精选曲目'
+            const borderCol = theme.isDark ? 'rgba(245,242,235,0.10)' : 'rgba(25,24,21,0.08)'
+            return (
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={() => openPlaylistTarget(p)}
+                style={[
+                  S.heroCard,
+                  {
+                    backgroundColor: surface.elevated,
+                    borderColor: borderCol,
+                  },
+                ]}
+              >
+                <Cover url={p.img} w={92} h={92} radius={10} />
+                <View style={S.heroMeta}>
+                  <View style={S.heroTopRow}>
+                    <Text size={11} color={theme['c-primary-font']} style={S.heroEyebrow}>
+                      编辑精选
+                    </Text>
+                    <Text size={11} color={theme['c-font-label']}>
+                      {countText}
+                    </Text>
+                  </View>
+                  <Text size={15} color={theme['c-font']} numberOfLines={2} style={S.heroTitle}>
+                    {cleanTitle}
+                  </Text>
+                  <View style={S.heroActionRow}>
+                    <View style={[S.heroPlayPill, { backgroundColor: theme['c-font'] }]}>
+                      <Icon name="play" size={10} color={theme['c-main-background']} />
+                      <Text size={11} color={theme['c-main-background']} style={S.heroPlayLabel}>
+                        收听歌单
+                      </Text>
+                    </View>
+                    <Text size={11} color={theme['c-font-label']} style={S.heroSourceTag}>
+                      {activeSourceLabel}精选
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            )
+          }
           case 'feature':
             return (
               <HorizontalRow
@@ -1386,6 +1567,7 @@ const HomePage = ({
                   title={t('home_section_recommend_playlists')}
                   actionLabel={onOpenBoards ? t('home_more_playlists') : undefined}
                   onPressAction={onOpenBoards ? () => onOpenBoards('playlists') : undefined}
+                  trailing={!onOpenBoards ? `${item.items.length} 张` : undefined}
                   style={S.sectionHeader}
                 />
                 <HorizontalRow
@@ -1403,13 +1585,14 @@ const HomePage = ({
                   title={t('home_section_recommend_boards')}
                   actionLabel={onOpenBoards ? t('leaderboard_page_more') : undefined}
                   onPressAction={onOpenBoards ? () => onOpenBoards('boards') : undefined}
+                  trailing={!onOpenBoards ? `${Math.min(item.items.length, BOARD_ROW_LIMIT)} 榜` : undefined}
                   style={S.sectionHeader}
                 />
                 <HorizontalRow
                   data={item.items.slice(0, BOARD_ROW_LIMIT)}
                   keyExtractor={(b) => b.bangid}
                   renderItem={renderBoard}
-                  itemWidth={CARD.square}
+                  itemWidth={158}
                 />
               </View>
             )
@@ -1555,7 +1738,7 @@ const HomePage = ({
     <>
       <StatusBar />
       <View style={S.container}>
-        {/* Search entry now owns the top row: the "首页" title bar is gone. */}
+        {/* Search entry and source rail share the exact same horizontal inset grid. */}
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => onOpenSearch?.()}
@@ -1566,13 +1749,11 @@ const HomePage = ({
             {
               marginTop: statusBarHeight + 6,
               backgroundColor: surface.surface,
-              borderColor: surface.border,
-              borderWidth: StyleSheet.hairlineWidth,
             },
           ]}
         >
-          <Icon name="search-2" size={16} color={theme['c-font-label']} />
-          <Text size={FONT.cardSubtitle} color={theme['c-font-label']} style={S.searchEntryText}>
+          <Icon name="search-2" size={15} color={theme['c-font']} style={{ opacity: 0.65 }} />
+          <Text size={13} color={theme['c-font-label']} style={S.searchEntryText}>
             {t('home_search_placeholder')}
           </Text>
         </TouchableOpacity>
@@ -1582,8 +1763,6 @@ const HomePage = ({
               S.chipsPill,
               {
                 backgroundColor: surface.surface,
-                borderColor: surface.border,
-                borderWidth: StyleSheet.hairlineWidth,
               },
             ]}
           >
@@ -1598,12 +1777,23 @@ const HomePage = ({
                   delayLongPress={400}
                   style={[
                     S.chip,
-                    { backgroundColor: selected ? surface.elevated : 'transparent' },
+                    selected
+                      ? [
+                          S.chipActive,
+                          {
+                            backgroundColor: surface.elevated,
+                            borderColor: theme.isDark
+                              ? 'rgba(245,242,235,0.10)'
+                              : 'rgba(25,24,21,0.08)',
+                          },
+                        ]
+                      : null,
                   ]}
                 >
                   <Text
-                    size={FONT.cardTitle + 1}
+                    size={13}
                     color={selected ? theme['c-font'] : theme['c-font-label']}
+                    style={selected ? S.chipTextActive : null}
                   >
                     {label}
                   </Text>
@@ -1734,32 +1924,30 @@ const HomePage = ({
 const Cover = memo(
   ({ url, w, h, radius }: { url?: string; w: number; h: number; radius: number }) => {
     const theme = useTheme()
+    const surface = useSurface()
     const [failed, setFailed] = useState(false)
     useEffect(() => {
       setFailed(false)
     }, [url])
-    if (!url || failed)
-      return (
-        <View
-          style={{
-            width: w,
-            height: h,
-            borderRadius: radius,
-            backgroundColor: theme['c-primary-background'],
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'hidden',
-          }}
-        >
-          <AppLogo size={Math.min(w, h) * 0.62} />
-        </View>
-      )
+    const borderColor = theme.isDark ? 'rgba(245,242,235,0.10)' : 'rgba(25,24,21,0.08)'
     return (
-      <Image
-        url={url}
-        onError={() => setFailed(true)}
-        style={{ width: w, height: h, borderRadius: radius }}
-      />
+      <View
+        style={{
+          width: w,
+          height: h,
+          borderRadius: radius,
+          borderWidth: 1,
+          borderColor,
+          overflow: 'hidden',
+          backgroundColor: surface.surface,
+        }}
+      >
+        <Image
+          url={!url || failed ? undefined : url}
+          onError={() => setFailed(true)}
+          style={{ width: '100%', height: '100%' }}
+        />
+      </View>
     )
   }
 )

@@ -84,21 +84,25 @@ export default memo(() => {
         showsVerticalScrollIndicator={false}
       >
         <View
-          style={[styles.card, { backgroundColor: surface.surface, borderColor: surface.border }]}
+          style={[styles.card, { backgroundColor: surface.elevated, borderColor: surface.border }]}
         >
-          {rows.map((row) => (
+          {rows.map((row, idx) => (
             <TouchableOpacity
               key={row.label}
               activeOpacity={0.7}
               onPress={row.onPress}
-              style={styles.row}
+              style={[
+                styles.row,
+                idx > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: surface.border } : null,
+              ]}
             >
               <View style={styles.iconBox}>
                 <ToolRowIcon icon={row.icon} color={theme['c-font']} />
               </View>
-              <Text size={14} style={styles.rowLabel} color={theme['c-font']}>
+              <Text size={15} style={styles.rowLabel} color={theme['c-font']}>
                 {row.label}
               </Text>
+              <Icon name="chevron-right" rawSize={16} color={theme['c-font-label']} />
             </TouchableOpacity>
           ))}
         </View>
@@ -111,19 +115,19 @@ const styles = createStyle({
   root: { flex: 1 },
   card: {
     margin: 16,
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 6,
-    shadowColor: '#000',
+    overflow: 'hidden',
+    shadowColor: '#191815',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.04,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 2,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: TOOL_ROW_HEIGHT,
+    height: 56,
     paddingHorizontal: 16,
   },
   iconBox: {
@@ -132,5 +136,5 @@ const styles = createStyle({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowLabel: { marginLeft: 8 },
+  rowLabel: { flex: 1, marginLeft: 10, fontWeight: '500' },
 })

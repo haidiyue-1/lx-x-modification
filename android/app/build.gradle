@@ -178,7 +178,7 @@ android {
 
     namespace "com.lxwalnut.music.mobile"
     defaultConfig {
-        applicationId "com.haidiyue.music.mobile.preview"
+        applicationId "com.haidiyue.music.mobile.previewdsh"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verCode

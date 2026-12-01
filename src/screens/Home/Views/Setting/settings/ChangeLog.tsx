@@ -24,9 +24,15 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
-    version: '26.11.30（最新）',
+    version: '26.12.01（最新）',
     subtitle: '相对原版 26.11.28 的全部改动',
     sections: [
+      {
+        title: '新增',
+        items: [
+          '新增「深海荧光」主题：深海夜蓝底 + 荧光薄荷绿主色 + 霓虹粉/珊瑚点缀，内置生物荧光粒子背景。',
+        ],
+      },
       {
         title: '修复',
         items: [

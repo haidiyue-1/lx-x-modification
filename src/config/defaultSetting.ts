@@ -274,7 +274,7 @@ const defaultSetting: LX.AppSetting = {
   'my_page.playlistOrder': {},
   'my_page.tabOrder': {},
   'my_page.selectedTab': {},
-  'theme.id': 'editorial',
+  'theme.id': 'abyss',
   'theme.lightId': 'mid_autumn',
   'theme.darkId': 'black',
   'theme.hideBgDark': false,

@@ -1,15 +1,15 @@
 export const PAGE = {
-  paddingH: 12,
-  sectionGapV: 18,
+  paddingH: 16,
+  sectionGapV: 22,
   scrollPaddingTop: 8,
-  rowGap: 10,
+  rowGap: 12,
   sectionTitleGap: 10,
 } as const
 
 export const CARD = {
-  square: 132,
-  songSmall: 104,
-  songFeature: 140,
+  square: 128,
+  songSmall: 106,
+  songFeature: 132,
   rowTall: { width: 156, height: 196 },
   rowWide: { width: 236, height: 160 },
   mv: 160,
@@ -18,18 +18,18 @@ export const CARD = {
 } as const
 
 export const RADIUS = {
-  playlistCard: 14,
-  boardCard: 16,
-  rowWideCard: 18,
+  playlistCard: 10,
+  boardCard: 12,
+  rowWideCard: 14,
   skeleton: 10,
 } as const
 
 export const FONT = {
-  sectionTitle: 15,
-  sectionAction: 11,
-  cardTitle: 12,
+  sectionTitle: 18,
+  sectionAction: 12,
+  cardTitle: 13,
   cardSubtitle: 11,
-  artistName: 11,
+  artistName: 12,
 } as const
 
 export const MINE = {
