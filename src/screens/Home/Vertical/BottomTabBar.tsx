@@ -195,7 +195,7 @@ const DiscPlayerButton = memo(() => {
           ) : null}
         </Svg>
         <Animated.View style={[styles.discSpin, spinStyle]}>
-          <Image url={musicInfo.pic} style={styles.discCover} />
+          <Image url={musicInfo.pic} style={styles.discCover} resizeMode="cover" />
           <View style={[styles.discGroove, { borderColor: theme['c-surface-border'] }]} />
         </Animated.View>
         {isPlay ? (
@@ -416,6 +416,7 @@ const styles = createStyle({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    backgroundColor: 'transparent',
   },
   discCover: {
     width: DISC_COVER,
