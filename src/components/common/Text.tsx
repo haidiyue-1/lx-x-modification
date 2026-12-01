@@ -26,7 +26,8 @@ const useCustomFontFamily = (): string | undefined => {
 }
 
 /**
- * 统一字重：把 fontWeight 写法收敛到 400 / 600 / 700，避免 500/bold/600/700 混用。
+ * 统一字重：借鉴 dsh-Go 的字体规范，把 fontWeight 收敛到 300 / 400 / 600 三档
+ * （中文字体下 500≈400、700/bold 都走合成加粗≈600，混用只会造成假层次）。
  * 注意：animated 分支的 style 里 color/opacity 是 Animated 插值对象，不能用
  * StyleSheet.flatten（会破坏动画），所以这里只递归处理数组/对象的 fontWeight 字段，
  * 原样保留其它所有字段（包括 Animated 值）。
