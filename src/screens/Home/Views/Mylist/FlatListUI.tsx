@@ -604,18 +604,20 @@ export default memo(
 
     const ownHeaderEl = showOwnHeader ? (
       <View style={[styles.ownHeader, { paddingTop: statusBarHeight }]}>
-        <TouchableOpacity
-          style={[
-            styles.backBtn,
-            { backgroundColor: theme['c-surface'], borderColor: theme['c-surface-border'] },
-          ]}
-          activeOpacity={0.6}
-          onPress={onExit ?? (() => global.app_event.changeMenuVisible(true))}
-          accessibilityRole="button"
-          accessibilityLabel="返回"
-        >
-          <Icon name="chevron-left" size={18} color={theme['c-font']} />
-        </TouchableOpacity>
+        {onExit ? (
+          <TouchableOpacity
+            style={[
+              styles.backBtn,
+              { backgroundColor: theme['c-surface'], borderColor: theme['c-surface-border'] },
+            ]}
+            activeOpacity={0.6}
+            onPress={onExit}
+            accessibilityRole="button"
+            accessibilityLabel="返回"
+          >
+            <Icon name="chevron-left" size={18} color={theme['c-font']} />
+          </TouchableOpacity>
+        ) : null}
         <Text size={22} color={theme['c-font']} numberOfLines={1} style={styles.ownHeaderTitle}>
           全部歌单
         </Text>

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Dimensions, PanResponder, View, TouchableOpacity, LayoutChangeEvent } from 'react-native'
+import { Dimensions, View, TouchableOpacity, LayoutChangeEvent } from 'react-native'
 import { useKeyboard, useWindowSize } from '@/utils/hooks'
 import Pic from './components/Pic'
 import Title from './components/Title'
@@ -95,7 +95,6 @@ export default memo(
     const longPressedRef = useRef(false)
     const [measuredHeight, setMeasuredHeight] = useState(0)
     const playlistRef = useRef<PlayerPlaylistType>(null)
-    const drawerLayoutPosition = useSettingValue('common.drawerLayoutPosition')
     const bottomPlayerBgOpacity = useSettingValue('theme.bottomPlayerBgOpacity')
     const bottomPlayerBgRadius = useSettingValue('theme.bottomPlayerBgRadius')
     const isOldPlayerStyle = useSettingValue('player.isOldPlayerStyle')
@@ -146,39 +145,8 @@ export default memo(
       }
     }, [])
 
-    const gestureAction = useRef<'drawer' | null>(null)
-    const panResponder = useRef(
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (evt, gestureState) => {
-          const { dx, dy } = gestureState
-          if (Math.abs(dx) > Math.abs(dy) * 1.5) {
-            if (drawerLayoutPosition === 'left' && dx > 10) {
-              gestureAction.current = 'drawer'
-              return true
-            }
-            if (drawerLayoutPosition === 'right' && dx < -10) {
-              gestureAction.current = 'drawer'
-              return true
-            }
-          }
-          return false
-        },
-        onPanResponderRelease: (evt, gestureState) => {
-          const { dx } = gestureState
-          if (gestureAction.current === 'drawer') {
-            if (drawerLayoutPosition === 'left' && dx > 50) {
-              global.app_event.changeMenuVisible(true)
-            } else if (drawerLayoutPosition === 'right' && dx < -50) {
-              global.app_event.changeMenuVisible(true)
-            }
-          }
-          gestureAction.current = null
-        },
-        onPanResponderTerminate: (evt, gestureState) => {
-          gestureAction.current = null
-        },
-      })
-    ).current
+    // 侧边抽屉已被底部 tab 取代并锁死；旧的「在播放器条上右滑开抽屉」手势已失效，
+    // 连同它唯一的 panResponder 一起移除，避免吞掉横向手势。
 
     const playerComponent = useMemo(() => {
       const contentBg =
@@ -269,7 +237,6 @@ export default memo(
                 paddingRight: rb(12),
               },
             ]}
-            {...panResponder.panHandlers}
           >
             {glassActive ? (
               <LiquidGlass enabled radius={bottomPlayerBgRadius ?? 16} margin={glassMargin} />
@@ -291,8 +258,6 @@ export default memo(
       handleNavigate,
       handleLongPress,
       handleShowPlaylist,
-      panResponder.panHandlers,
-      drawerLayoutPosition,
       bottomPlayerBgOpacity,
       bottomPlayerBgRadius,
       contentInset,

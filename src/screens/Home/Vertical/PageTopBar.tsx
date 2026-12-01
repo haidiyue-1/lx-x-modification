@@ -23,9 +23,6 @@ export default memo(({ title, subtitle, right, onBack }: Props) => {
   const surface = useSurface()
   const statusBarHeight = useStatusbarHeight()
   const isRight = useSettingValue('common.drawerLayoutPosition') === 'right'
-  // The side drawer is gone (replaced by the bottom tab bar), so first-level
-  // pages no longer open a menu from the title. Only sub pages show a back button.
-  const titleOpensMenu = false
 
   const navButton = onBack ? (
     <TouchableOpacity
@@ -52,17 +49,7 @@ export default memo(({ title, subtitle, right, onBack }: Props) => {
     </>
   )
 
-  const titleGroup = titleOpensMenu ? (
-    <TouchableOpacity
-      style={[styles.titleGroup, isRight ? styles.titleGroupRight : null]}
-      activeOpacity={0.6}
-      onPress={() => global.app_event.changeMenuVisible(true)}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-    >
-      {titleContent}
-    </TouchableOpacity>
-  ) : (
+  const titleGroup = (
     <View style={[styles.titleGroup, isRight ? styles.titleGroupRight : null]}>{titleContent}</View>
   )
 

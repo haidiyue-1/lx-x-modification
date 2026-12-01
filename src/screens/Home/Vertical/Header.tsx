@@ -66,16 +66,16 @@ const LeftHeader = ({
     id === 'nav_setting' && titleOverride === t('setting_basic_source_test_title')
   const isSearchPage = id === 'nav_search'
   const showSearchEntry = id === 'nav_setting'
-  // 侧边抽屉已改为底部 tab，云盘页左上角“打开菜单”按钮已失效；只对云盘页隐藏，不影响其它页面。
-  const canOpenMenu = id !== 'nav_webdav' && id !== 'nav_onedrive'
 
   const isToolPage = TOOL_NAV_IDS.includes(id)
   const showBackButton = isSettingDetail || isToolPage
+  // 侧边抽屉已被底部 tab 取代并锁死；没有有效返回动作的页面不再渲染左上角按钮，
+  // 免得留下一个点了没反应的汉堡图标（设置主页、云盘页等）。
+  const canOpenMenu = showBackButton || Boolean(onBack)
   const openMenu = () => {
     if (isSettingDetail) requestSettingDetailBack()
     else if (onBack) onBack()
     else if (isToolPage) backToEntityNav()
-    else global.app_event.changeMenuVisible(true)
   }
   const pageActions = useHeaderActions(id)
   const pageCenter = useHeaderCenter(id)
@@ -145,16 +145,16 @@ const RightHeader = ({
     id === 'nav_setting' && titleOverride === t('setting_basic_source_test_title')
   const isSearchPage = id === 'nav_search'
   const showSearchEntry = id === 'nav_setting'
-  // 侧边抽屉已改为底部 tab，云盘页左上角“打开菜单”按钮已失效；只对云盘页隐藏，不影响其它页面。
-  const canOpenMenu = id !== 'nav_webdav' && id !== 'nav_onedrive'
 
   const isToolPage = TOOL_NAV_IDS.includes(id)
   const showBackButton = isSettingDetail || isToolPage
+  // 侧边抽屉已被底部 tab 取代并锁死；没有有效返回动作的页面不再渲染左上角按钮，
+  // 免得留下一个点了没反应的汉堡图标（设置主页、云盘页等）。
+  const canOpenMenu = showBackButton || Boolean(onBack)
   const openMenu = () => {
     if (isSettingDetail) requestSettingDetailBack()
     else if (onBack) onBack()
     else if (isToolPage) backToEntityNav()
-    else global.app_event.changeMenuVisible(true)
   }
   const pageActions = useHeaderActions(id)
   const pageCenter = useHeaderCenter(id)
