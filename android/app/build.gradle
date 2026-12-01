@@ -224,16 +224,21 @@ android {
         }
     }
 
-    // applicationVariants are e.g. debug, release
+    // Canonical artifact name for every line of this repo:
+    //   LXX-Music-<line>-<version>-<abi>.apk
+    // <line> comes from the applicationId suffix, so the three release lines
+    // (modification / preview / previewdsh) never collide in the artifact folder.
+    def lineName = defaultConfig.applicationId.tokenize('.').last()
+    if (lineName == 'mobile') lineName = 'modification'
     applicationVariants.all { variant ->
         variant.outputs.each { output ->
             def abi = output.getFilter(OutputFile.ABI)
             if (abi == null) {
                 output.outputFileName =
-                        "${applicationName}-v${defaultConfig.versionName}-universal.apk"
+                        "LXX-Music-${lineName}-${defaultConfig.versionName}-universal.apk"
             } else {
                 output.outputFileName =
-                        "${applicationName}-v${defaultConfig.versionName}-${abi}.apk"
+                        "LXX-Music-${lineName}-${defaultConfig.versionName}-${abi}.apk"
             }
         }
     }

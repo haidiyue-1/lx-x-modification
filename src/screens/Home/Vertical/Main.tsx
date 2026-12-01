@@ -543,7 +543,13 @@ const Main = () => {
       }
       global.lx.homePagerIdle = false
       pushRatio.value = PUSH_RATIO
-      const next: NavTransition = { from, to: index, direction: 1 }
+      /*
+        Tab taps must respect the pager order: moving to a lower index slides the
+        incoming page in from the left (prev-in), moving up slides from the right.
+        A hardcoded forward direction made 我的 → 首页 look like a push (right enter).
+      */
+      const direction: 1 | -1 = index > from ? 1 : -1
+      const next: NavTransition = { from, to: index, direction }
       transitionRef.current = next
       setTransition(next)
     },
@@ -616,6 +622,15 @@ const Main = () => {
       const index = viewMap[id]
       if (index == null) return false
       if (activeIndexRef.current === index) {
+        // Re-tapping the active tab works like a "back to root" affordance:
+        // on the settings page, close the open second-level screen first.
+        if (
+          commonState.navActiveId === 'nav_setting' &&
+          (commonState.settingDetailTitle || global.lx.settingDetailActive)
+        ) {
+          requestSettingDetailBack()
+          return true
+        }
         notifyHomePageSettle()
         return true
       }
@@ -666,11 +681,15 @@ const Main = () => {
     progress.value = 0
   }, [transition, progress])
 
+  /*
+    A settings sub-page no longer blocks the horizontal swipe: the pager can be
+    dragged away from it like from any other page. The open detail stays mounted
+    on the settings page (peek-and-return keeps the user's place); closing it
+    stays available via system back, the header back button or re-tapping the
+    settings tab.
+  */
   const swipeEnabled =
-    !!homePageScroll &&
-    !isFullscreenDetail &&
-    !settingDetailTitle &&
-    commonState.navActiveId !== 'nav_play_history'
+    !!homePageScroll && !isFullscreenDetail && commonState.navActiveId !== 'nav_play_history'
   const swipeEnabledRef = useRef(swipeEnabled)
   swipeEnabledRef.current = swipeEnabled
 

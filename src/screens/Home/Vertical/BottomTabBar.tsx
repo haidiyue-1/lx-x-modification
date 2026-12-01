@@ -167,7 +167,6 @@ const DiscPlayerButton = memo(() => {
           styles.discRing,
           {
             backgroundColor: surface.elevated,
-            borderColor: surface.border,
           },
         ]}
       >
@@ -402,7 +401,6 @@ const styles = createStyle({
     width: DISC_SIZE,
     height: DISC_SIZE,
     borderRadius: DISC_SIZE / 2,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
