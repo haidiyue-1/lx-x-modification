@@ -40,7 +40,10 @@ export default memo(() => {
         <ShareType />
         <LandscapeMode />
         {isHorizontalMode ? <DrawerLayoutPosition /> : null}
-        {isHorizontalMode ? <SidebarDisplay /> : null}
+        {/* 页面显示开关在竖屏同样必须可改：竖屏用的是底栏分页，
+            但开关对应的就是这些分页本身，曾经只在横屏渲染，
+            导致竖屏关掉某页后再也没有入口把它打开（备份恢复尤其明显）。 */}
+        <SidebarDisplay />
         <FontSize />
         <SubSectionHeading title={t('setting_online_platform_visibility')} />
         <OnlinePlatformVisibility />

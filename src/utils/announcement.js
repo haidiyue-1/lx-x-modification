@@ -12,5 +12,17 @@ export const getAnnouncementInfo = async () => {
     return { ...announcementData }
   }
 
-  return fetchViaAccel(announcementUrl, (info) => info != null && info.announcementId != null)
+  // 公告只认本分支仓库（已指向 haidiyue-1/lx-x-modification 的当前分支）。
+  // 远端不可用时回落到随包内置的修改版公告，绝不回落到上游原版公告。
+  try {
+    const info = await fetchViaAccel(
+      announcementUrl,
+      (data) => data != null && data.announcementId != null
+    )
+    if (info?.announcementId) return info
+  } catch (err) {
+    console.warn('[Announcement] remote fetch failed, fallback to bundled:', err?.message || err)
+  }
+
+  return { ...announcementData }
 }

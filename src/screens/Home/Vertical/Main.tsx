@@ -904,9 +904,12 @@ const Main = () => {
             {(close) => {
               searchCloseRef.current = close
               return (
-                <View style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-page-base'] }]}>
+                // The search overlay sits above the pager, outside any PageLayer,
+                // so it has to paint the same theme background itself: an opaque
+                // c-page-base here flattened the bg image and veil into one colour.
+                <PageContent>
                   <SearchPage onBack={close} />
-                </View>
+                </PageContent>
               )
             }}
           </SlideInFromRight>

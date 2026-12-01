@@ -7,13 +7,13 @@ import {
   unlink,
 } from '@/utils/fs'
 import { getSupportedAbis, installApk } from '@/utils/nativeModules/utils'
-import { APP_PROVIDER_NAME, RELEASE_REPO } from '@/config/constant'
+import { APP_APK_PREFIX, APP_PROVIDER_NAME, RELEASE_REPO } from '@/config/constant'
 import { fetchViaAccel, getAccelOrder, rawFileUrl, releaseAssetUrl } from '@/utils/githubAccel'
 import { log } from '@/utils/log'
 
 const abis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal']
 
-const apkFileNamePrefix = RELEASE_REPO
+const apkFileNamePrefix = APP_APK_PREFIX
 
 const MAX_DOWNLOAD_ATTEMPTS = 6
 const MIN_APK_SIZE = 5 * 1024 * 1024

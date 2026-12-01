@@ -76,7 +76,10 @@ export default memo(() => {
   ]
 
   return (
-    <View style={[styles.root, { backgroundColor: theme['c-page-base'] }]}>
+    // No opaque page background here: the tools page is a pager page like 首页
+    // and 我的, so it must show the same theme background (bg image + veil) that
+    // PageContent paints. Painting c-page-base on the root hid it completely.
+    <View style={styles.root}>
       <StatusBar />
       <PageTopBar title={t('nav_group_tools')} />
       <ScrollView

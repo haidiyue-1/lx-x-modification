@@ -113,9 +113,13 @@ export const storageDataPrefixOld = {
 
 export const APP_PROVIDER_NAME = 'com.haidiyue.music.mobile.previewdsh.provider'
 
-export const RELEASE_OWNER = 'WalnutBai'
-export const RELEASE_REPO = 'lx-lxwalnut-music-mobile'
-export const RELEASE_BRANCH = 'master'
+// 更新源指向本分支自己的仓库，不再跟随上游原版。
+export const RELEASE_OWNER = 'haidiyue-1'
+export const RELEASE_REPO = 'lx-x-modification'
+export const RELEASE_BRANCH = 'ui-previewdsh'
+
+// APK 产物命名：LXX-Music-<line>-<version>-<abi>.apk
+export const APP_APK_PREFIX = 'LXX-Music-previewdsh'
 
 export const NAV_MENUS = [
   { id: 'nav_search', icon: 'search-2' },

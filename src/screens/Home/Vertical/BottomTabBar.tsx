@@ -20,6 +20,7 @@ import Svg, { Circle, Line, Path } from 'react-native-svg'
 import { setNavActiveId } from '@/core/common'
 import { closeToolPage, useToolPage } from '@/core/toolOverlay'
 import { BOTTOM_NAV_HEIGHT } from '@/context/BottomNavHeightContext'
+import useBottomInset from '@/hooks/useBottomInset'
 import commonState from '@/store/common/state'
 import { navigations } from '@/navigation'
 import { createStyle } from '@/utils/tools'
@@ -36,7 +37,11 @@ const MINE_NAVS = [
 ]
 
 const DISC_SIZE = 56
-const DISC_COVER = 44
+// The whole 56dp circle IS the record: the artwork fills it edge to edge, the
+// play glyph sits in the middle like a label, and the progress ring rides the
+// outer rim of the button. An inner 44dp cover with the ring inside it left no
+// room for the art and made short progress arcs look like floating debris.
+const DISC_COVER = DISC_SIZE
 const DISC_RING_STROKE = 2.2
 const DISC_RING_RADIUS = (DISC_SIZE - DISC_RING_STROKE) / 2
 const DISC_RING_CIRCUMFERENCE = 2 * Math.PI * DISC_RING_RADIUS
@@ -119,8 +124,14 @@ const TabIcon = ({ tabKey, color, bg }: { tabKey: TabKey; color: string; bg: str
 
 /**
  * Tactile vinyl dock button anchored in the center of the bottom bar.
- * Shows live playback progress around the collar and a clean play cue when paused,
- * opening the full-screen player on tap.
+ * Shows the current cover with a clean play cue when paused, opening the
+ * full-screen player on tap.
+ *
+ * There is deliberately NO progress ring here. A 44dp disc with a 22dp play
+ * badge leaves only a narrow band for an arc, and at 1-2% progress any arc
+ * renders as a detached stub that reads as an off-centre artifact no matter
+ * where it is anchored. Playback progress belongs in the now-playing bar and
+ * the play detail page, not in a 56dp dock button.
  */
 const DiscPlayerButton = memo(() => {
   const theme = useTheme()
@@ -162,23 +173,25 @@ const DiscPlayerButton = memo(() => {
       accessibilityLabel="play"
       style={styles.discButton}
     >
-      <View
-        style={[
-          styles.discRing,
-          {
-            backgroundColor: surface.elevated,
-          },
-        ]}
-      >
-        <Svg width={DISC_SIZE} height={DISC_SIZE} style={styles.discProgressSvg}>
-          <Circle
-            cx={DISC_SIZE / 2}
-            cy={DISC_SIZE / 2}
-            r={DISC_RING_RADIUS}
-            stroke={surface.border}
-            strokeWidth={DISC_RING_STROKE}
-            fill="none"
-          />
+      <View style={styles.discRing}>
+        {/* The record: artwork filling the entire 56dp button, masked to a
+            circle by a static parent so the rotating child can never escape its
+            clip on Android. */}
+        <View style={styles.discMask}>
+          <Animated.View style={[styles.discSpin, spinStyle]}>
+            <Image url={musicInfo.pic} style={styles.discCover} resizeMode="cover" />
+          </Animated.View>
+        </View>
+        {/* Progress ring on the button's outer edge, drawn only while a track has
+            progress. An always-on pale track reads as a second faint circle
+            around the record — exactly the off-centre impression this button
+            kept giving — so the record's own edge is the only resting ring. */}
+        <Svg
+          width={DISC_SIZE}
+          height={DISC_SIZE}
+          viewBox={`0 0 ${DISC_SIZE} ${DISC_SIZE}`}
+          style={styles.discProgressSvg}
+        >
           {ratio > 0 ? (
             <Circle
               cx={DISC_SIZE / 2}
@@ -194,28 +207,16 @@ const DiscPlayerButton = memo(() => {
             />
           ) : null}
         </Svg>
-        <Animated.View style={[styles.discSpin, spinStyle]}>
-          <Image url={musicInfo.pic} style={styles.discCover} resizeMode="cover" />
-          <View style={[styles.discGroove, { borderColor: theme['c-surface-border'] }]} />
-        </Animated.View>
-        {isPlay ? (
-          <View
-            style={[
-              styles.discSpindle,
-              { backgroundColor: theme['c-primary'], borderColor: theme['c-on-primary'] },
-            ]}
-          >
-            <View style={[styles.discSpindlePin, { backgroundColor: theme['c-on-primary'] }]} />
-          </View>
-        ) : (
-          <View style={[styles.discPlayBadge, { backgroundColor: theme['c-primary'] }]}>
-            <Icon name="play" rawSize={10} color={theme['c-on-primary']} style={styles.discPlayGlyph} />
-          </View>
-        )}
+        {/* Play glyph in the centre, on a translucent puck so it stays legible
+            over any artwork. Tapping anywhere on the button opens the player. */}
+        <View style={styles.discPlayBadge}>
+          <Icon name="play" rawSize={14} color="#fff" style={styles.discPlayGlyph} />
+        </View>
       </View>
     </TouchableOpacity>
   )
 })
+
 
 /**
  * Bottom tab bar replacing the old side drawer. Four tabs arranged 2 + 2 around
@@ -227,6 +228,7 @@ export default memo(() => {
   const t = useI18n()
   const navId = useNavActiveId()
   const toolPage = useToolPage()
+  const bottomInset = useBottomInset()
 
   const activeTab: TabKey = navId === 'nav_setting'
     ? 'setting'
@@ -329,10 +331,26 @@ export default memo(() => {
     )
   }
 
+  /*
+    The system navigation bar (小白条 / gesture pill) is transparent because the
+    activity is edge-to-edge, so the bar has to extend behind it and fill that
+    strip itself. Content still lives in the 64dp band: the inset only becomes
+    padding at the bottom. Without this the inset strip was painted by the
+    window background, which is why a light rectangle flashed at the bottom
+    while the app was showing a dark theme.
+  */
   return (
     <View
       {...swipePan.panHandlers}
-      style={[styles.bar, { backgroundColor: barBg, borderTopColor: surface.border }]}
+      style={[
+        styles.bar,
+        {
+          backgroundColor: barBg,
+          borderTopColor: surface.border,
+          height: BOTTOM_NAV_HEIGHT + bottomInset,
+          paddingBottom: bottomInset,
+        },
+      ]}
     >
       <View style={styles.group}>
         {renderTab(tabs[0])}
@@ -403,11 +421,26 @@ const styles = createStyle({
     borderRadius: DISC_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  discMask: {
+    position: 'absolute',
+    left: (DISC_SIZE - DISC_COVER) / 2,
+    top: (DISC_SIZE - DISC_COVER) / 2,
+    width: DISC_COVER,
+    height: DISC_COVER,
+    borderRadius: DISC_COVER / 2,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
   },
   discProgressSvg: {
     position: 'absolute',
     left: 0,
     top: 0,
+    width: DISC_SIZE,
+    height: DISC_SIZE,
   },
   discSpin: {
     width: DISC_COVER,
@@ -415,7 +448,6 @@ const styles = createStyle({
     borderRadius: DISC_COVER / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
     backgroundColor: 'transparent',
   },
   discCover: {
@@ -433,8 +465,12 @@ const styles = createStyle({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(25,24,21,0.18)',
   },
+  // Kept for reference only: the groove overlay was removed together with the
+  // backdrop circle so exactly one circle outlines the disc.
   discSpindle: {
     position: 'absolute',
+    left: (DISC_SIZE - 11) / 2,
+    top: (DISC_SIZE - 11) / 2,
     width: 11,
     height: 11,
     borderRadius: 5.5,
@@ -449,11 +485,14 @@ const styles = createStyle({
   },
   discPlayBadge: {
     position: 'absolute',
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    left: (DISC_SIZE - 26) / 2,
+    top: (DISC_SIZE - 26) / 2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.34)',
   },
   discPlayGlyph: {
     marginLeft: 1.5,

@@ -199,3 +199,15 @@ export const setSystemBarsVisibility = (
 export const setStartupThemeMode = (mode: 'system' | 'dark' | 'light'): void => {
   UtilsModule.setStartupThemeMode(mode)
 }
+
+/*
+  Keeps the native window background in step with the active theme. The window
+  background is visible in the navigation-bar strip (edge-to-edge activity) and
+  behind translucent theme colours, so leaving it at the static light resource
+  produced a white rectangle at the bottom of a dark theme.
+*/
+export const setWindowBackgroundColor = (color: string): void => {
+  if (typeof UtilsModule.setWindowBackgroundColor !== 'function') return
+  UtilsModule.setWindowBackgroundColor(color)
+}
+

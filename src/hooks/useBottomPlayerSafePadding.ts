@@ -4,6 +4,7 @@ import { useBottomNavHeight } from '@/context/BottomNavHeightContext'
 import { useMeasuredPlayerBarHeight } from '@/store/playerBarMetrics'
 import { PLAYER_BAR_SAFE_HEIGHT } from '@/config/constant'
 import { useHideBottomPlayer } from './useHideBottomPlayer'
+import useBottomInset from './useBottomInset'
 import { useHorizontalMode } from '@/utils/hooks'
 
 const SAFE_GAP = 8
@@ -53,10 +54,16 @@ export const useBottomPlayerSafePadding = () => {
   const hideBottomPlayer = useHideBottomPlayer()
   const settledHidden = useSettledHidden(hideBottomPlayer)
   const isHorizontalMode = useHorizontalMode()
+  const bottomInset = useBottomInset()
 
-  // Portrait now uses the vinyl play button in the bottom tab bar (no mini
-  // player), so only the tab bar height needs reserving. Landscape is unchanged.
-  if (!isHorizontalMode) return bottomNavHeight + SAFE_GAP
+  /*
+    Portrait now uses the vinyl play button in the bottom tab bar (no mini
+    player), so only the tab bar height needs reserving. The tab bar also
+    extends behind the system navigation bar, so the inset counts as reserved
+    space as well — otherwise the last row sits under the 小白条.
+    Landscape is unchanged.
+  */
+  if (!isHorizontalMode) return bottomNavHeight + bottomInset + SAFE_GAP
 
   if (isFixedBottomPlayer) return 0
   if (settledHidden) return 0

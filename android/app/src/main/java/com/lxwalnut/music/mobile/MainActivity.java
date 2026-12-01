@@ -28,6 +28,18 @@ import java.util.Arrays;
 public class MainActivity extends NavigationActivity {
     private void applyStartupBackground() {
         SharedPreferences preferences = getSharedPreferences("lx_startup_theme", MODE_PRIVATE);
+        // The theme's own page base colour wins: the activity is edge-to-edge and its
+        // window background is what shows through the navigation-bar strip, so a stale
+        // #F5F5F5 here flashed a light rectangle at the bottom of a dark theme.
+        String themed = preferences.getString("windowColor", null);
+        if (themed != null) {
+            try {
+                getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor(themed)));
+                return;
+            } catch (IllegalArgumentException ignored) {
+                // Fall back to the coarse light/dark split below.
+            }
+        }
         String mode = preferences.getString("mode", "system");
         boolean dark = "dark".equals(mode)
             || ("system".equals(mode)

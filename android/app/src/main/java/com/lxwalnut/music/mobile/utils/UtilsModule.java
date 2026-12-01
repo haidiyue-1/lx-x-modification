@@ -303,6 +303,38 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     }
   }
 
+  /*
+    The activity is edge-to-edge, so the window background is what shows through
+    the system navigation-bar strip while the JS surface is being laid out (and
+    behind translucent theme backgrounds). Keeping it at the static
+    `window_background` resource is why a light rectangle appeared at the bottom
+    over a dark theme. JS now passes the page base colour whenever the theme
+    changes, and it is persisted so the next cold start paints the same colour.
+  */
+  @ReactMethod
+  public void setWindowBackgroundColor(String color) {
+    if (color == null || color.isEmpty()) return;
+    int parsed;
+    try {
+      parsed = android.graphics.Color.parseColor(color);
+    } catch (IllegalArgumentException err) {
+      return;
+    }
+    reactContext
+      .getSharedPreferences("lx_startup_theme", Context.MODE_PRIVATE)
+      .edit()
+      .putString("windowColor", color)
+      .apply();
+    Activity currentActivity = reactContext.getCurrentActivity();
+    if (currentActivity != null) {
+      currentActivity.runOnUiThread(() -> {
+        currentActivity.getWindow().setBackgroundDrawable(
+          new android.graphics.drawable.ColorDrawable(parsed)
+        );
+      });
+    }
+  }
+
   private int listenerCount = 0;
 
   UtilsEvent utilsEvent;
