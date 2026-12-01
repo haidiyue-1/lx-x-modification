@@ -33,11 +33,6 @@ const fixThemeColorFormat = (theme: LX.Theme): LX.Theme => {
 
 export const BG_IMAGES = {
   'abyss.png': require('./images/abyss.png') as ImageSourcePropType,
-  'china_ink.jpg': require('./images/china_ink.jpg') as ImageSourcePropType,
-  'jqbg.jpg': require('./images/jqbg.jpg') as ImageSourcePropType,
-  'landingMoon.png': require('./images/landingMoon2.png') as ImageSourcePropType,
-  'myzcbg.jpg': require('./images/myzcbg.jpg') as ImageSourcePropType,
-  'xnkl.png': require('./images/xnkl.png') as ImageSourcePropType,
 } as const
 
 let userThemes: LX.Theme[]
@@ -800,8 +795,8 @@ export const getTheme = async () => {
       } as LX.Theme
     }
     if (!userTheme.isCustom) {
-      const blackTheme = themes.find((t) => t.id == 'black')
-      if (blackTheme) return blackTheme as LX.Theme
+      const darkFallbackTheme = themes.find((t) => t.id == 'abyss') ?? themes.find((t) => t.id == 'green')
+      if (darkFallbackTheme) return darkFallbackTheme as LX.Theme
     }
     return userTheme
   }

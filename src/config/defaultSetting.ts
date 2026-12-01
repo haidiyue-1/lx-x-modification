@@ -275,8 +275,8 @@ const defaultSetting: LX.AppSetting = {
   'my_page.tabOrder': {},
   'my_page.selectedTab': {},
   'theme.id': 'abyss',
-  'theme.lightId': 'mid_autumn',
-  'theme.darkId': 'black',
+  'theme.lightId': 'editorial',
+  'theme.darkId': 'abyss',
   'theme.hideBgDark': false,
   'theme.dynamicBg': true,
   'theme.dynamicBgGlobal': false,
@@ -287,11 +287,6 @@ const defaultSetting: LX.AppSetting = {
   'theme.picOpacity': 60,
   'theme.bottomPlayerBgOpacity': 95,
   'theme.bottomPlayerBgRadius': 16,
-}
-
-if (new Date().getMonth() < 2) {
-  defaultSetting['theme.id'] = 'happy_new_year'
-  defaultSetting['desktopLyric.style.lyricPlayedColor'] = 'rgba(255, 18, 34, 1)'
 }
 
 export default defaultSetting

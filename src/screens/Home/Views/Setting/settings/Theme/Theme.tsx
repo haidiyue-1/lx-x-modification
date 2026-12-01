@@ -348,7 +348,7 @@ export default memo(() => {
   return (
     <SubTitle title={t('setting_basic_theme')}>
       <View style={styles.list} onLayout={handleListLayout}>
-        {themeInfo.themes.map(({ id, config, darkConfig }) => {
+        {themeInfo.themes.map(({ id, name, config, darkConfig }) => {
           const bgImageKey =
             config.extInfo['bg-image'] ||
             config.extInfo['bg-image-landscape'] ||
@@ -363,7 +363,7 @@ export default memo(() => {
               color={config.themeColors['c-theme']}
               image={presetImage}
               id={id}
-              name={t(`theme_${id}` as any)}
+              name={name || t(`theme_${id}` as any)}
               setTheme={setThemeId}
               itemWidth={themeItemWidth}
             />
