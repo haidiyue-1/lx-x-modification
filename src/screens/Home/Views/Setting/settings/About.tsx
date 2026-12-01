@@ -38,7 +38,7 @@ const ENTER_STEP_MS = 70
 const ENTER_DURATION_MS = 420
 const ENTER_MAX_INDEX = 8
 
-const APP_NAME = 'LX-X Music'
+const APP_NAME = 'modification'
 const CURRENT_REPO = 'https://github.com/haidiyue-1/lx-x-modification'
 const REPO = 'https://github.com/WalnutBai/lx-lxwalnut-music-mobile'
 const ORIGINAL_REPO = 'https://github.com/souvenp/lx-netease-music-mobile'

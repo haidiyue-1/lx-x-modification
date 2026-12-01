@@ -199,7 +199,7 @@ const Header = memo(() => {
       >
         <View style={[styles.brandRule, { backgroundColor: theme['c-primary-font'] }]} />
         <Text style={styles.headerTitle} size={20} color={theme['c-font']}>
-          LX-X Music
+          modification
         </Text>
         <Text style={[styles.headerCaption]} size={9} color={theme['c-font-label']}>
           LIBRARY / PLAYER
